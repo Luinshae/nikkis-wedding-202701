@@ -3,11 +3,11 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 test('large-data UI: all main pages, 35 activity details, 33 resources, search and input under CPU throttling',async({page,context})=>{
  test.setTimeout(240000);
  await page.request.post('/__test/capacity');
- const invite=await (await page.request.get('/__test/invite/'+encodeURIComponent('小禾'))).json();
+ const invite=await (await page.request.get('/__test/invite/'+encodeURIComponent('小綠'))).json();
  const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(invite.result.url);
- const app=page.frameLocator('iframe');await expect(app.locator('#mast')).toContainText('小禾');
+ const app=page.frameLocator('iframe');await expect(app.locator('#mast')).toContainText('小綠');
  const frame=page.frames().find(f=>f.url().includes('/frame'))!;
  const rows:{name:string,ms:number}[]=[];
  async function paint(){await frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));}
@@ -53,7 +53,7 @@ test('large-data UI: all main pages, 35 activity details, 33 resources, search a
 
 test('large guest list keeps full search, complete scroll order and separate sessions',async({page})=>{
  await page.request.post('/__test/capacity');
- const invite=await (await page.request.get('/__test/invite/'+encodeURIComponent('小禾'))).json();
+ const invite=await (await page.request.get('/__test/invite/'+encodeURIComponent('小綠'))).json();
  await page.goto(invite.result.url);
  const app=page.frameLocator('iframe');
  await app.locator('#mobile [data-action="page:guests"]').click();

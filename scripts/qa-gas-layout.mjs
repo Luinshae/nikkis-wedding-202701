@@ -10,10 +10,10 @@ try{
  browser=await chromium.launch({channel:'chrome'});
  const page=await browser.newPage({viewport:{width:390,height:844}}),rows=[],errors=[];
  page.setDefaultTimeout(5000);page.on('pageerror',e=>errors.push(e.message));
- const link=(await (await page.request.get(base+'/__test/invite/小禾')).json()).result.url;
+ const link=(await (await page.request.get(base+'/__test/invite/小綠')).json()).result.url;
  await page.goto(link);
  const f=page.frames().find(x=>x.url().includes('/frame'));
- await f.locator('#mast').filter({hasText:'小禾'}).waitFor();
+ await f.locator('#mast').filter({hasText:'小綠'}).waitFor();
  await expect(f.locator('.journal .journal-hero')).toBeVisible();
  await expect(f.locator('#mobile svg')).toHaveCount(6);
  const open=async name=>f.locator('#mobile [data-action="page:'+name+'"],#nav [data-action="page:'+name+'"]').filter({visible:true}).first().click();
@@ -59,9 +59,9 @@ try{
   await page.goto(base+'/exec');
   await expect(page.frameLocator('iframe').locator('#liveNext')).toContainText('天');
  }
- for(const name of ['安安','阿辰','小禾','小展','小琪','小雅','阿光','MIMI','小葵']){
-  const admin=['安安','阿辰','小禾'].includes(name);
-  const guests=!['阿光','MIMI'].includes(name);
+ for(const name of ['姵吟','啓瑋','小綠','靖翔','婕儀','姿頤','黃囍','KOKO','曉萍']){
+  const admin=['姵吟','啓瑋','小綠'].includes(name);
+  const guests=!['黃囍','KOKO'].includes(name);
   const rolePage=await browser.newPage({viewport:{width:375,height:812}});
   try{
    rolePage.on('pageerror',e=>errors.push(e.message));

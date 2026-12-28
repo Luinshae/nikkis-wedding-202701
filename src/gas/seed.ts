@@ -53,7 +53,7 @@ export function initialState(mode: string): State {
         state.completed.includes(t.activity) ||
         (t.activity === "L08" &&
           t.when === "開始前" &&
-          !t.name.includes("寶寶") &&
+          !t.name.includes("饅頭") &&
           !t.name.includes("寶寶"))
       )
         state.taskState[t.id] = "done";
@@ -81,7 +81,7 @@ export function initialState(mode: string): State {
           count: 1,
           arrived: j === 0 && i < 7,
           at: j === 0 && i < 7 ? `11:${String(2 + i).padStart(2, "0")}` : "",
-          by: j === 0 && i < 7 ? "小雅（演練）" : "",
+          by: j === 0 && i < 7 ? "姿頤（演練）" : "",
         }),
       );
     state.tables = Array.from({ length: 4 }, (_, i) => ({
@@ -93,10 +93,10 @@ export function initialState(mode: string): State {
       {
         id: "issue1",
         activity: "L08",
-        title: "寶寶需要再休息一下",
+        title: "饅頭需要再休息一下",
         body: "示範：等待家人確認寶寶狀況。",
-        by: "小葵",
-        assignee: "安安",
+        by: "曉萍",
+        assignee: "姵吟",
         task: "L08-C02",
         priority: "urgent",
         state: "open",
@@ -107,8 +107,8 @@ export function initialState(mode: string): State {
         activity: "D08",
         title: "晚宴遊戲道具待補齊",
         body: "示範：請在晚宴前確認。",
-        by: "小琪",
-        assignee: "小琪",
+        by: "婕儀",
+        assignee: "婕儀",
         task: "T05-C02",
         priority: "later",
         state: "open",
@@ -118,7 +118,7 @@ export function initialState(mode: string): State {
     state.messages = [
       {
         id: "m0",
-        by: "小禾",
+        by: "小綠",
         text: "請各組準備下一個抓周環節。",
         time: "12:21",
         at: "",
@@ -127,30 +127,30 @@ export function initialState(mode: string): State {
       },
       {
         id: "n1",
-        by: "安安",
+        by: "姵吟",
         text: "請各組確認抓周準備狀況，開始時間以最新流程為準。",
         time: "12:23",
         at: "",
         type: "notice",
         mentions: [],
         targets: seed.people
-          .filter((p) => p.name !== "安安")
+          .filter((p) => p.name !== "姵吟")
           .map((p) => p.name),
-        acks: ["小展", "阿光"],
-        ackTimes: { 小展: "12:24", 阿光: "12:24" },
+        acks: ["靖翔", "黃囍"],
+        ackTimes: { 靖翔: "12:24", 黃囍: "12:24" },
         demo: true,
       },
       {
         id: "m2",
-        by: "小琪",
-        text: "@小展 可以再確認一下抓周道具的位置嗎？",
+        by: "婕儀",
+        text: "@靖翔 可以再確認一下抓周道具的位置嗎？",
         time: "12:24",
         at: "",
         type: "chat",
-        mentions: ["小展"],
+        mentions: ["靖翔"],
       },
     ];
-    state.noticeRead = { MIMI: ["n1"], 小展: ["n1"], 阿光: ["n1"] };
+    state.noticeRead = { KOKO: ["n1"], 靖翔: ["n1"], 黃囍: ["n1"] };
   }
   return state;
 }

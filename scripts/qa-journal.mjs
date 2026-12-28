@@ -16,7 +16,7 @@ browser=await chromium.launch({channel:'chrome'});
 const rows=[],errors=[];
 const page=await browser.newPage({viewport:{width:390,height:844},locale:'zh-TW'});
 page.on('pageerror',e=>errors.push(e.message));
-await page.goto(origin);await page.locator('[data-action="traininglogin:小禾"]').click();await page.locator('.home-context').waitFor();
+await page.goto(origin);await page.locator('[data-action="traininglogin:小綠"]').click();await page.locator('.home-context').waitFor();
 async function capture(view){
  for(const [width,height] of [[320,568],[390,844],[844,390],[1280,800]]){
   await page.setViewportSize({width,height});
@@ -36,7 +36,7 @@ for(const v of ['home','rundown','work','chat','guests','manage','people','logs'
  await target.click({timeout:3500});await capture(v);
  console.log(v,await page.locator('#pageScroll').evaluate(e=>[...new Set([...e.querySelectorAll('[class]')].map(n=>n.className).filter(x=>typeof x==='string'))].join('|').slice(0,320)));
 }
-for(const [name,guest] of [['小展',true],['阿光',false]]){
+for(const [name,guest] of [['靖翔',true],['黃囍',false]]){
  await page.selectOption('#persona',name);
  await page.waitForFunction(n=>document.querySelector('#mast').textContent.includes(n),name);
  await page.locator('#mobile [data-action="page:home"]').click();

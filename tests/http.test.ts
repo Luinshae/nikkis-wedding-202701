@@ -14,7 +14,7 @@ test('HTTP: authentication, CSRF, session persistence, privacy, commands, SSE an
   async function user(name:string){const login=await fetch(base+'/api/auth/training',{method:'POST',headers:{Origin:origin,'X-Family-Request':'1','Content-Type':'application/json'},body:JSON.stringify({name})});assert.equal(login.status,200);const cookie=login.headers.get('set-cookie')!.split(';')[0],session=await(await fetch(base+'/api/session',{headers:{Cookie:cookie}})).json();return {Cookie:cookie,Origin:origin,'X-Family-Request':'1','X-CSRF-Token':session.csrf,'Content-Type':'application/json'};}
   try{
     assert.equal((await fetch(base+'/api/state')).status,401);
-    const admin=await user('小禾'),staff=await user('阿光');
+    const admin=await user('小綠'),staff=await user('黃囍');
     assert.equal((await fetch(base+'/api/commands',{method:'POST',headers:{Cookie:admin.Cookie,'Content-Type':'application/json'},body:'{}'})).status,403);
     const view=await(await fetch(base+'/api/state',{headers:staff})).json();assert.deepEqual(view.state.guests,[]);
     assert.equal((await fetch(base+'/api/invites',{headers:staff})).status,403);
@@ -22,7 +22,7 @@ test('HTTP: authentication, CSRF, session persistence, privacy, commands, SSE an
     const controller=new AbortController(),events=await fetch(base+'/api/events',{headers:staff,signal:controller.signal});assert.match(events.headers.get('content-type')!,/^text\/event-stream/);const reader=events.body!.getReader();const first=await reader.read();assert.match(new TextDecoder().decode(first.value),/event: revision/);
     const changed=await fetch(base+'/api/commands',{method:'POST',headers:admin,body:JSON.stringify({id:randomUUID(),type:'activity.hold',target:'L07',data:{hold:true},expected:{schedule:0}})});assert.equal(changed.status,200);
     const update=await reader.read();assert.match(new TextDecoder().decode(update.value),/data: 1/);controller.abort();
-    const invite=await(await fetch(base+'/api/invites',{method:'POST',headers:admin,body:JSON.stringify({name:'小展'})})).json();assert.match(invite.qr,/^data:image\/png;base64,/);
+    const invite=await(await fetch(base+'/api/invites',{method:'POST',headers:admin,body:JSON.stringify({name:'靖翔'})})).json();assert.match(invite.qr,/^data:image\/png;base64,/);
     const upload=await fetch(base+'/api/resources/A04/file',{method:'PUT',headers:{...admin,'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent('流程.txt'),'X-File-Type':'text/plain','X-Expected-Version':'0'},body:'測試附件'});assert.equal(upload.status,200);
     assert.equal((await fetch(base+'/api/resources/A04/file')).status,401);assert.equal(await(await fetch(base+'/api/resources/A04/file',{headers:staff})).text(),'測試附件');
     const bad=await fetch(base+'/api/resources/A04/file',{method:'PUT',headers:{...admin,'Content-Type':'application/octet-stream','X-File-Name':'unsafe.html','X-Expected-Version':'1'},body:'<script>alert(1)</script>'});assert.equal(bad.status,422);
@@ -38,8 +38,8 @@ test('production HTTP exposes no role switch or demo data and uses secure invita
   try{
     const config=await(await fetch(base+'/api/config')).json();assert.deepEqual(config.people,[]);assert.equal(config.mode,'production');assert.equal((await fetch(base+'/reference')).status,404);
     const headers={Origin:origin,'X-Family-Request':'1','Content-Type':'application/json'};
-    assert.equal((await fetch(base+'/api/auth/training',{method:'POST',headers,body:JSON.stringify({name:'小禾'})})).status,404);
-    const invitation=store.invite('小禾','小禾'),login=await fetch(base+'/api/auth/invite',{method:'POST',headers,body:JSON.stringify({code:invitation.value})});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie')!,/HttpOnly; Secure; SameSite=Lax/);
+    assert.equal((await fetch(base+'/api/auth/training',{method:'POST',headers,body:JSON.stringify({name:'小綠'})})).status,404);
+    const invitation=store.invite('小綠','小綠'),login=await fetch(base+'/api/auth/invite',{method:'POST',headers,body:JSON.stringify({code:invitation.value})});assert.equal(login.status,200);assert.match(login.headers.get('set-cookie')!,/HttpOnly; Secure; SameSite=Lax/);
     const cookie=login.headers.get('set-cookie')!.split(';')[0],view=await(await fetch(base+'/api/state',{headers:{Cookie:cookie}})).json();for(const key of ['guests','messages','issues','tables','completed'])assert.equal(view.state[key].length,0);
     assert.equal((await fetch(base+'/api/auth/invite',{method:'POST',headers,body:JSON.stringify({code:invitation.value})})).status,401);
   }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));store.close();rmSync(directory,{recursive:true,force:true});}

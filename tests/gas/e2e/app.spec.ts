@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
 const ui = (page: Page) => page.frameLocator("iframe");
 test('interactive saves render the committed response without a second state request',async({page})=>{
-  const app=await login(page,'小禾');
+  const app=await login(page,'小綠');
   await app.locator('#mobile [data-action="page:chat"]').click();
   let stateReads=0,requestedSnapshot=false;
   page.on('request',request=>{
@@ -20,7 +20,7 @@ test('interactive saves render the committed response without a second state req
   expect(requestedSnapshot).toBe(true);expect(stateReads).toBe(0);
 });
 test("finishing reconnect does not reopen the account dialog after the user closes it", async ({page}) => {
-  const app=await login(page,'小禾');
+  const app=await login(page,'小綠');
   await app.locator('#connection [data-action="account"]').click();
   let release!:()=>void,captured!:()=>void;
   const held=new Promise<void>(r=>release=r),ready=new Promise<void>(r=>captured=r);
@@ -37,7 +37,7 @@ test("finishing reconnect does not reopen the account dialog after the user clos
   await expect(app.locator('#message')).toBeVisible();
 });
 test("unchanged data still refreshes time-sensitive work when server minute advances", async ({ page }) => {
-  const app = await login(page, '小禾');
+  const app = await login(page, '小綠');
   await app.locator('#mobile [data-action="page:work"]').click();
   await expect(app.locator('.work-time-context time')).toHaveText('12:25');
   await page.route('**/rpc', async route => {
@@ -51,7 +51,7 @@ test("unchanged data still refreshes time-sensitive work when server minute adva
   await expect(app.locator('.work-time-context time')).toHaveText('13:00');
 });
 test("a delayed older poll cannot replace a newer successful command", async ({ page }) => {
-  const app = await login(page, "小禾");
+  const app = await login(page, "小綠");
   let release!: () => void, captured!: () => void;
   const held = new Promise<void>(r => release = r);
   const ready = new Promise<void>(r => captured = r);
@@ -80,7 +80,7 @@ test("a delayed older poll cannot replace a newer successful command", async ({ 
 });
 
 test("nine isolated clients can open and report concurrently without losing messages", async ({ browser }) => {
-  const names = ['安安','阿辰','小禾','小展','小琪','小雅','阿光','MIMI','小葵'];
+  const names = ['姵吟','啓瑋','小綠','靖翔','婕儀','姿頤','黃囍','KOKO','曉萍'];
   const contexts = await Promise.all(names.map(() => browser.newContext()));
   try {
     const apps = await Promise.all(contexts.map(async (context, i) => {
@@ -103,7 +103,7 @@ async function login(page: Page, name: string) {
   expect(r.ok).toBe(true);
   await page.goto(r.result.url);
   await expect(
-    ui(page).getByRole("heading", { name: "雙喜宴・家宴", exact: true }),
+    ui(page).getByRole("heading", { name: "王周府・家宴", exact: true }),
   ).toBeVisible();
   await expect(ui(page).locator("#connection")).toContainText("已同步");
   return ui(page);
@@ -115,15 +115,15 @@ test("one-click invitation opens directly, persists after reload, and all nine r
   browser,
 }) => {
   for (const name of [
-    "安安",
-    "阿辰",
-    "小禾",
-    "小展",
-    "小琪",
-    "小雅",
-    "阿光",
-    "MIMI",
-    "小葵",
+    "姵吟",
+    "啓瑋",
+    "小綠",
+    "靖翔",
+    "婕儀",
+    "姿頤",
+    "黃囍",
+    "KOKO",
+    "曉萍",
   ]) {
     const context = await browser.newContext(),
       page = await context.newPage(),
@@ -143,7 +143,7 @@ test("one-click invitation opens directly, persists after reload, and all nine r
 test("original mobile layouts fit 375/390/430/768/1280 and short landscape", async ({
   page,
 }) => {
-  await login(page, "小禾");
+  await login(page, "小綠");
   for (const [width, height] of [
     [375, 812],
     [390, 844],
@@ -176,8 +176,8 @@ test("two clients synchronize messages and attendance; revoke locks the invited 
     b = await browser.newContext(),
     pa = await a.newPage(),
     pb = await b.newPage();
-  const admin = await login(pa, "小禾"),
-    staff = await login(pb, "小琪");
+  const admin = await login(pa, "小綠"),
+    staff = await login(pb, "婕儀");
   await admin
     .locator('[data-action="page:chat"]')
     .filter({ visible: true })
@@ -211,7 +211,7 @@ test("two clients synchronize messages and attendance; revoke locks the invited 
       path: "/api/invites/revoke",
       method: "POST",
       token,
-      body: { name: "小琪" },
+      body: { name: "婕儀" },
     },
   });
   expect((await revoke.json()).ok).toBe(true);
@@ -223,7 +223,7 @@ test("offline queue survives iframe reload and reconnects exactly once", async (
   page,
   context,
 }) => {
-  const app = await login(page, "小琪");
+  const app = await login(page, "婕儀");
   await app
     .locator('[data-action="page:chat"]')
     .filter({ visible: true })
@@ -248,7 +248,7 @@ test("private file upload/download uses RPC and iframe-safe blob downloads", asy
   page,
 }) => {
   const bytes=Buffer.alloc(1048676);for(let i=0;i<bytes.length;i++)bytes[i]=i%251;
-  const app = await login(page, "小禾");
+  const app = await login(page, "小綠");
   await app
     .locator('[data-action="page:work"]')
     .filter({ visible: true })
@@ -275,7 +275,7 @@ test("downloaded offline workbench opens without network and returns queued repo
   page,
   browser,
 }) => {
-  const app = await login(page, "小琪");
+  const app = await login(page, "婕儀");
   await app.locator('#connection [data-action="account"]').click();
   const downloaded = page.waitForEvent("download");
   await app.locator('[data-action="gasoffline"]').click();
@@ -320,7 +320,7 @@ test("downloaded offline workbench opens without network and returns queued repo
 test("lost response after an applied high-risk operation reconciles its receipt without repeating", async ({
   page,
 }) => {
-  const app = await login(page, "小禾");
+  const app = await login(page, "小綠");
   let lost = false;
   await page.route("**/rpc", async (route) => {
     const req = route.request().postDataJSON();
@@ -356,7 +356,7 @@ test("an edited resource form keeps its original version and cannot overwrite ne
   page,
   browser,
 }) => {
-  const app = await login(page, "小禾");
+  const app = await login(page, "小綠");
   await app
     .locator('[data-action="page:work"]')
     .filter({ visible: true })
@@ -367,7 +367,7 @@ test("an edited resource form keeps its original version and cannot overwrite ne
   await app.locator("#resourceNote").fill("舊表單內容");
   const ctx = await browser.newContext(),
     other = await ctx.newPage();
-  await login(other, "安安");
+  await login(other, "姵吟");
   const token = await other
     .frames()
     .find((f) => f.url().includes("/frame"))!
@@ -406,14 +406,14 @@ test("the real invitation manager generates a local QR and a usable direct-entry
   page,
   browser,
 }) => {
-  const app = await login(page, "小禾");
+  const app = await login(page, "小綠");
   await app
     .locator('[data-action="page:manage"]')
     .filter({ visible: true })
     .click();
   await app.locator('[data-action="page:people"]').click();
-  await app.locator('[data-action="invite:小展"]').click();
-  await app.locator('[data-action="issueinvite:小展"]').click();
+  await app.locator('[data-action="invite:靖翔"]').click();
+  await app.locator('[data-action="issueinvite:靖翔"]').click();
   await expect(app.locator(".qr-image")).toHaveAttribute(
     "src",
     /^data:image\/png;base64,/,
@@ -422,26 +422,26 @@ test("the real invitation manager generates a local QR and a usable direct-entry
   const ctx = await browser.newContext(),
     family = await ctx.newPage();
   await family.goto(link);
-  await expect(ui(family).locator("#mast")).toContainText("小展");
+  await expect(ui(family).locator("#mast")).toContainText("靖翔");
   await expect(ui(family).locator("#inviteLogin")).toHaveCount(0);
   await ctx.close();
 });
 
 test('restricted browser storage stays usable and clearly identifies temporary-only offline data',async({page})=>{
   await page.addInitScript(()=>{indexedDB.open=()=>{throw new DOMException('Storage denied','SecurityError');};});
-  const r=await(await page.request.get('/__test/invite/'+encodeURIComponent('小琪'))).json();await page.goto(r.result.url);const app=ui(page);await expect(app.locator('#mast')).toContainText('小琪');await expect(app.locator('#connection')).toContainText('儲存受限');await app.locator('[data-action="page:chat"]').filter({visible:true}).click();await app.locator('#message').fill('儲存受限仍可線上回報');await app.locator('[data-action="send"]').click();await expect(app.getByText('儲存受限仍可線上回報',{exact:true})).toHaveCount(1);
+  const r=await(await page.request.get('/__test/invite/'+encodeURIComponent('婕儀'))).json();await page.goto(r.result.url);const app=ui(page);await expect(app.locator('#mast')).toContainText('婕儀');await expect(app.locator('#connection')).toContainText('儲存受限');await app.locator('[data-action="page:chat"]').filter({visible:true}).click();await app.locator('#message').fill('儲存受限仍可線上回報');await app.locator('[data-action="send"]').click();await expect(app.getByText('儲存受限仍可線上回報',{exact:true})).toHaveCount(1);
 });
 
 test('GAS phase one keeps announcements in-app, supports targeted confirmation and archive',async({page})=>{
-  const app=await login(page,'小禾');
+  const app=await login(page,'小綠');
   await app.locator('#mobile [data-action="page:chat"]').click();
   await app.locator('[data-action="announce"]').click();
   await app.locator('#noticeText').fill('第一階段置頂測試');
   await app.locator('#trialPeriod').selectOption('important');
   await app.locator('#trialConfirmMode').selectOption('selected');
-  await app.locator('input[name=trialConfirm][value="小展"]').check();
+  await app.locator('input[name=trialConfirm][value="靖翔"]').check();
   await expect(app.locator('#publishReview')).toContainText('未啟用');
-  await expect(app.locator('#publishReview')).toContainText('小展');
+  await expect(app.locator('#publishReview')).toContainText('靖翔');
   await app.locator('[data-action="saveannounce"]').click();
   await app.locator('.digest-open').click();
   const row=app.locator('.trial-notice').filter({hasText:'第一階段置頂測試'}).first();

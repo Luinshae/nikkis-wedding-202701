@@ -10,7 +10,7 @@
 
 僅在專案擁有者允許建立臨時外部連線後使用。scripts/push-mobile-probe.mjs 需要自行安裝 cloudflared 至 .local/push/bin/cloudflared。執行 npm run start:push:probe 會啟動一次性 HTTPS 測試站。只公開純合成測試入口，不能公開完整演練站。測試邀請留在本機受保護目錄，不上傳 GitHub。
 
-可選的轉送功能以 REHEARSAL_SIGNALS=1 啟用。先在 .local/push 找出這次演練的 live-preview 目錄名稱，再執行 node --import tsx scripts/rehearsal-signal.mjs 目錄名稱 小展。只有 training 資料庫可以產生匿名訊號。手機安裝後需要本人開啟 30 分鐘接收。轉送只包含通知類型、隨機識別碼和時間。點擊落在測試頁。測試結束後停止兩個程序。
+可選的轉送功能以 REHEARSAL_SIGNALS=1 啟用。先在 .local/push 找出這次演練的 live-preview 目錄名稱，再執行 node --import tsx scripts/rehearsal-signal.mjs 目錄名稱 靖翔。只有 training 資料庫可以產生匿名訊號。手機安裝後需要本人開啟 30 分鐘接收。轉送只包含通知類型、隨機識別碼和時間。點擊落在測試頁。測試結束後停止兩個程序。
 
 ## 未完成
 

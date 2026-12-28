@@ -14,6 +14,6 @@ export function page() {
   const html = HtmlService.createHtmlOutputFromFile("Index").getContent()
     .replace("__FAMILY_GAS_BOOTSTRAP__", () => bootstrap);
   return HtmlService.createHtmlOutput(html)
-    .setTitle("雙喜宴・家宴｜工作台")
+    .setTitle("王周府・家宴｜工作台")
     .addMetaTag("viewport", "width=device-width,initial-scale=1,viewport-fit=cover");
 }

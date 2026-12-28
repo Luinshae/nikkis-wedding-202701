@@ -407,7 +407,7 @@ export function initialize() {
   return locked(() => {
     const p = props();
     if (p.getProperty("FAMILY_HEAD")) return { alreadyInitialized: true };
-    const root = DriveApp.createFolder("雙喜宴家宴・GAS 私人資料"),
+    const root = DriveApp.createFolder("王周府家宴・GAS 私人資料"),
       data = root.createFolder("交易快照"),
       files = root.createFolder("附件分塊"),
       backups = root.createFolder("備份");

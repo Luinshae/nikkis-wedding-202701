@@ -17,7 +17,7 @@ const people=store.read().people.map(p=>p.name);assert.equal(people.length,9);
 const headers=people.map(name=>{const s=store.session(name,'training');return {Cookie:'family_session='+s.value,Origin:origin,'X-Family-Request':'1','X-CSRF-Token':s.csrf,'Content-Type':'application/json'}});
 const results=[];
 for(let i=0;i<5;i++){
- store.command('小禾',{id:randomUUID(),type:'extra.create',target:'',expected:{},data:{name:'九人回報 '+i,assignees:people,completionMode:'individual'}});
+ store.command('小綠',{id:randomUUID(),type:'extra.create',target:'',expected:{},data:{name:'九人回報 '+i,assignees:people,completionMode:'individual'}});
  const t=store.read().extra.at(-1);
  const requests=people.map(who=>({id:randomUUID(),type:'extra.report',target:t.id,expected:{['extra:'+t.id]:store.read().versions['extra:'+t.id],['extra:'+t.id+':'+who]:0},data:{who,done:true}}));
  const start=performance.now();

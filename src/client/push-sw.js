@@ -5,7 +5,7 @@ self.addEventListener('push', event => {
     try {data=event.data?.json();}catch{}
     const valid=data&&/^[a-f0-9]{64}$/.test(data.id)&&typeof data.runId==='string';
     const expired=!valid||!Number.isFinite(data.expiresAt)||Date.now()>=data.expiresAt;
-    const title='雙喜宴・家宴｜推播測試';
+    const title='王周府・家宴｜推播測試';
     // Always display a visible notification (Safari forbids silent pushes). A
     // delayed delivery does not repeat outdated instructions on the lock screen.
     await self.registration.showNotification(title,{

@@ -16,7 +16,7 @@ browser=await chromium.launch({channel:'chrome'});
 const rows=[],errors=[];
 const page=await browser.newPage({viewport:{width:390,height:844},locale:'zh-TW'});
 page.on('pageerror',e=>errors.push(e.message));
-await page.goto(origin);await page.locator('[data-action="traininglogin:小禾"]').click();await page.locator('.home-context').waitFor();
+await page.goto(origin);await page.locator('[data-action="traininglogin:小綠"]').click();await page.locator('.home-context').waitFor();
 async function capture(view){
  for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
   await page.setViewportSize({width,height});
@@ -31,23 +31,23 @@ async function capture(view){
  }
 }
 await capture('home');
-store.command('小禾',{type:'notice.withdraw',id:randomUUID(),target:'n1',data:{},expected:{}});
+store.command('小綠',{type:'notice.withdraw',id:randomUUID(),target:'n1',data:{},expected:{}});
 await page.reload();await page.locator('.home-context').waitFor();await capture('zero');
-store.command('小禾',{type:'notice.create',id:randomUUID(),target:'',data:{period:'general',text:'請各組確認現場集合位置',targets:['小展']},expected:{}});
+store.command('小綠',{type:'notice.create',id:randomUUID(),target:'',data:{period:'general',text:'請各組確認現場集合位置',targets:['靖翔']},expected:{}});
 await page.reload();await page.locator('.home-context').waitFor();
 for(const v of ['work','guests','chat']){
  await page.locator('[data-action="page:'+v+'"]:visible').first().click();await capture(v);
 }
 await page.locator('[data-action="announce"]').click();
 for(const id of ['trialPushMode','trialConfirmMode'])await page.locator('#'+id).selectOption('selected');
-await page.locator('input[name=trialPush][value="小展"]').check();
-await page.locator('input[name=trialConfirm][value="阿光"]').check();
+await page.locator('input[name=trialPush][value="靖翔"]').check();
+await page.locator('input[name=trialConfirm][value="黃囍"]').check();
 await page.locator('#publishReview').scrollIntoViewIfNeeded();
 await capture('form');
 await page.locator('#modal [data-action="close"]').first().click();
-for(let i=1;i<=3;i++)store.command('小禾',{type:'notice.create',id:randomUUID(),target:'',data:{period:'important',text:'測試公告 '+i+'｜請各組確認現場集合位置，並於活動開始前五分鐘完成準備。',targets:['小展']},expected:{}});
+for(let i=1;i<=3;i++)store.command('小綠',{type:'notice.create',id:randomUUID(),target:'',data:{period:'important',text:'測試公告 '+i+'｜請各組確認現場集合位置，並於活動開始前五分鐘完成準備。',targets:['靖翔']},expected:{}});
 await page.goto(origin+'/#home');await page.reload();await page.locator('#topNotices .notice-digest').first().waitFor();await capture('pinned');
-for(let i=4;i<=10;i++)store.command('小禾',{type:'notice.create',id:randomUUID(),target:'',data:{period:'important',text:'測試公告 '+i+'｜請各組確認現場集合位置。',targets:['小展']},expected:{}});
+for(let i=4;i<=10;i++)store.command('小綠',{type:'notice.create',id:randomUUID(),target:'',data:{period:'important',text:'測試公告 '+i+'｜請各組確認現場集合位置。',targets:['靖翔']},expected:{}});
 await page.reload();await page.locator('.digest-open').waitFor();await capture('ten');
 await page.locator('.digest-open').click();
 if(await page.locator('#noticeBoard .trial-notice').count()!==11)throw Error('missing notices');

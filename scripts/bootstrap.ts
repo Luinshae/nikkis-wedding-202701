@@ -1,5 +1,5 @@
 import { Store } from '../src/server/store.js';
-const name=process.argv[2];if(!name)throw new Error('用法：APP_MODE=production DATA_DIR=... npm run bootstrap -- 小禾');
+const name=process.argv[2];if(!name)throw new Error('用法：APP_MODE=production DATA_DIR=... npm run bootstrap -- 小綠');
 const mode=process.env.APP_MODE==='production'?'production':'training',store=new Store(process.env.DATA_DIR||`data/${mode}`,mode);
 if(store.db.prepare('SELECT count(*) AS n FROM invites').get()!.n!==0)throw new Error('已有邀請；請由管理介面重新核發。');
 const person=store.read().people.find(p=>p.name===name&&p.admin);if(!person)throw new Error('只能為既有管理者建立第一張邀請。');

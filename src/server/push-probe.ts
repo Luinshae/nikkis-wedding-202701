@@ -28,7 +28,7 @@ export function createPushProbe(store:Store,push:PushService,origin:string){
   if(push.config.signals)app.post('/api/probe/link',auth,(req,res)=>res.json(push.linkProbe(req.cookies.family_session,req.body)));
   installPushRoutes(app,push,auth,admin);
   for(const [route,file] of [['/','index.html'],['/probe.js','probe.js'],['/probe.css','probe.css']])app.get(route,(_req,res)=>res.sendFile(resolve('src/push-probe',file)));
-  app.get('/sw.js',(_req,res)=>res.type('application/javascript').send(readFileSync('src/client/push-sw.js','utf8').replaceAll('雙喜宴・家宴｜推播測試','手機推播驗收')));
+  app.get('/sw.js',(_req,res)=>res.type('application/javascript').send(readFileSync('src/client/push-sw.js','utf8').replaceAll('王周府・家宴｜推播測試','手機推播驗收')));
   app.get('/manifest.webmanifest',(_req,res)=>res.type('application/manifest+json').json({id:'/push-probe',name:'手機推播驗收',short_name:'推播測試',start_url:'/',scope:'/',display:'standalone',theme_color:'#536B5A',background_color:'#F8F7F3',icons:[192,512].map(n=>({src:'/push/icon-'+n+'.png',sizes:n+'x'+n,type:'image/png'}))}));
   for(const n of [192,512])app.get('/push/icon-'+n+'.png',(_req,res)=>res.sendFile(resolve('public/push/icon-'+n+'.png')));
   app.use((_req,res)=>res.status(404).json({error:'測試路徑不存在'}));

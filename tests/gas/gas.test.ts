@@ -73,7 +73,7 @@ test("GAS anonymous entry reveals no people/data; all privileged RPC routes auth
     ])
       assert.equal(f.rt.call({ path }).status, 401);
     assert.equal(f.api("/api/auth/google").status, 404);
-    assert.equal(f.api("/api/auth/training", { name: "小禾" }).status, 404);
+    assert.equal(f.api("/api/auth/training", { name: "小綠" }).status, 404);
     assert.equal(f.api("/anything").status, 404);
     const s = f.api("/api/state").result.state;
     for (const k of ["guests", "messages", "completed", "issues", "tables"])
@@ -85,41 +85,41 @@ test("GAS anonymous entry reveals no people/data; all privileged RPC routes auth
 test("GAS bootstrap combines session and role-filtered state without widening access", () => {
   const f = fixture();
   try {
-    const invitation = f.api('/api/invites', {name:'阿光'}).result;
+    const invitation = f.api('/api/invites', {name:'黃囍'}).result;
     const credential = 'b'.repeat(64);
     const reply = f.rt.call({path:'/api/auth/invite',method:'POST',body:{code:invitation.value,credential}});
-    assert.equal(reply.result.bootstrap.session.person, '阿光');
+    assert.equal(reply.result.bootstrap.session.person, '黃囍');
     assert.equal(!!reply.result.bootstrap.snapshot.person.admin, false);
     assert.deepEqual(reply.result.bootstrap.snapshot.state.guests, []);
     const reloaded = f.api('/api/bootstrap',undefined,credential).result;
-    assert.equal(reloaded.session.person, '阿光');
+    assert.equal(reloaded.session.person, '黃囍');
     assert.deepEqual(reloaded.snapshot.state.guests, []);
-    f.api('/api/invites/revoke',{name:'阿光'});
+    f.api('/api/invites/revoke',{name:'黃囍'});
     assert.equal(f.api('/api/bootstrap',undefined,credential).status,401);
   } finally { f.close(); }
 });
 test("GAS command snapshots reflect committed state and preserve private role filtering on retries", () => {
   const f=fixture();
   try {
-    const inv=f.api('/api/invites',{name:'阿光'}).result,credential='c'.repeat(64);
+    const inv=f.api('/api/invites',{name:'黃囍'}).result,credential='c'.repeat(64);
     f.rt.call({path:'/api/auth/invite',method:'POST',body:{code:inv.value,credential}});
-    f.api('/api/commands',command(f,'message.send','',{text:'僅主辦人與新人可見',audience:['安安']}));
+    f.api('/api/commands',command(f,'message.send','',{text:'僅主辦人與新人可見',audience:['姵吟']}));
     const c=command(f,'message.send','',{text:'攝影回報'}),request={path:'/api/commands',method:'POST',token:credential,body:c,withSnapshot:true};
     const reply=f.rt.call(request);assert.equal(reply.ok,true);
     const snap=reply.result.snapshot;
     assert.equal(snap.state.revision,reply.result.revision);
-    assert.equal(snap.person.name,'阿光');assert.deepEqual(snap.state.guests,[]);assert.deepEqual(snap.state.logs,[]);
+    assert.equal(snap.person.name,'黃囍');assert.deepEqual(snap.state.guests,[]);assert.deepEqual(snap.state.logs,[]);
     assert.ok(snap.state.messages.some((m:any)=>m.text==='攝影回報'));
     assert.ok(!snap.state.messages.some((m:any)=>m.text==='僅主辦人與新人可見'));
     const retry=f.rt.call(request);assert.equal(retry.result.duplicate,true);
     assert.equal(retry.result.snapshot.state.messages.filter((m:any)=>m.text==='攝影回報').length,1);
-    f.api('/api/invites/revoke',{name:'阿光'});assert.equal(f.rt.call(request).status,401);
+    f.api('/api/invites/revoke',{name:'黃囍'});assert.equal(f.rt.call(request).status,401);
   } finally { f.close(); }
 });
 test("GAS invitation redemption is retryable only for the same device claim", () => {
   const f = fixture();
   try {
-    const inv = f.api("/api/invites", { name: "阿光" }).result,
+    const inv = f.api("/api/invites", { name: "黃囍" }).result,
       body = { code: inv.value, credential: "b".repeat(64) };
     assert.equal(
       f.rt.call({ path: "/api/auth/invite", method: "POST", body }).ok,
@@ -140,7 +140,7 @@ test("GAS invitation redemption is retryable only for the same device claim", ()
     const state = f.api("/api/state", undefined, body.credential).result;
     assert.deepEqual(state.state.guests, []);
     assert.equal(f.api("/api/invites", undefined, body.credential).status, 403);
-    f.api("/api/invites/revoke", { name: "阿光" });
+    f.api("/api/invites/revoke", { name: "黃囍" });
     assert.equal(
       f.api("/api/poll", { revision: state.state.revision }, body.credential)
         .status,
@@ -153,7 +153,7 @@ test("GAS invitation redemption is retryable only for the same device claim", ()
 test("GAS login burst writes no Drive snapshots; durable claims survive restart and compact with business writes", () => {
   const f = fixture();
   try {
-    const people = f.rt.head().state.people.filter((p: any) => p.name !== '小禾');
+    const people = f.rt.head().state.people.filter((p: any) => p.name !== '小綠');
     const invites = people.map((p: any) => f.api('/api/invites',{name:p.name}).result);
     const files = Object.keys(f.rt.disk.files).length;
     const before = f.rt.head().state.revision;
@@ -177,7 +177,7 @@ test("GAS login burst writes no Drive snapshots; durable claims survive restart 
 test("GAS login commit failures and lost acknowledgements keep single-use invitation and exactly one audit", () => {
   const f=fixture();
   try {
-    const inv=f.api('/api/invites',{name:'阿光'}).result;
+    const inv=f.api('/api/invites',{name:'黃囍'}).result;
     const body={code:inv.value,credential:'b'.repeat(64)};
     const redeem=()=>f.rt.call({path:'/api/auth/invite',method:'POST',body});
     const before=f.rt.properties.getProperty('FAMILY_HEAD');
@@ -190,7 +190,7 @@ test("GAS login commit failures and lost acknowledgements keep single-use invita
     f.rt.clearCache();
     assert.equal(redeem().ok,true);
     assert.equal(f.rt.call({path:'/api/auth/invite',method:'POST',body:{...body,credential:'c'.repeat(64)}}).status,401);
-    assert.equal(f.rt.head().state.logs.filter((l: any)=>l.type==='auth.invite'&&l.who==='阿光').length,1);
+    assert.equal(f.rt.head().state.logs.filter((l: any)=>l.type==='auth.invite'&&l.who==='黃囍').length,1);
     assert.equal(f.api('/api/auth/logout',{},body.credential).ok,true);
     assert.equal(redeem().status,401);
   } finally {f.close();}
@@ -199,7 +199,7 @@ test("GAS bounded login journal spills atomically to Drive without losing previo
   const f=fixture();
   try {
     const env=f.rt.head();
-    const owner=env.state.people.find((p: any)=>p.name==='小禾');
+    const owner=env.state.people.find((p: any)=>p.name==='小綠');
     for(let i=0;i<20;i++)env.state.people.push({...owner,name:'容量測試'+i,admin:false});
     f.rt.replace(env);
     const invites=Array.from({length:20},(_,i)=>f.api('/api/invites',{name:'容量測試'+i}).result);
@@ -219,7 +219,7 @@ test("GAS bounded login journal spills atomically to Drive without losing previo
 test("GAS backup includes unflushed login audit and restore cannot resurrect journal credentials", () => {
   const f=fixture();
   try {
-    const inv=f.api('/api/invites',{name:'阿光'}).result,credential='b'.repeat(64);
+    const inv=f.api('/api/invites',{name:'黃囍'}).result,credential='b'.repeat(64);
     assert.equal(f.rt.call({path:'/api/auth/invite',method:'POST',body:{code:inv.value,credential}}).ok,true);
     assert.equal(f.rt.properties.getProperty('FAMILY_HEAD').startsWith('{'),true);
     const backup=f.rt.context.backupFamilyEvent_();
@@ -227,7 +227,7 @@ test("GAS backup includes unflushed login audit and restore cannot resurrect jou
     f.rt.context.restoreFamilyEvent_();
     assert.equal(f.api('/api/session',undefined,credential).status,401);
     assert.equal(f.api('/api/session').status,401);
-    assert.equal(f.rt.head().state.logs.filter((l: any)=>l.type==='auth.invite'&&l.who==='阿光').length,1);
+    assert.equal(f.rt.head().state.logs.filter((l: any)=>l.type==='auth.invite'&&l.who==='黃囍').length,1);
   } finally {f.close();}
 });
 test("GAS public shell avoids business initialization and contains no private seed or login data", () => {
@@ -464,13 +464,13 @@ test("GAS production notices preserve legacy data, enforce audience and keep tra
   assert.equal(f.rt.head().mode,'production');
   const submit=(type:string,data={},target='')=>f.api('/api/commands',command(f,type,target,data));
   assert.equal(submit('training.clock',{minute:120}).status,403);
-  const data={text:'正式模式測試',audiences:{confirm:{mode:'selected',names:['小展']},push:{mode:'none'}}};
-  assert.equal(submit('notice.create',{text:'舊版',targets:['小展']}).ok,true);
+  const data={text:'正式模式測試',audiences:{confirm:{mode:'selected',names:['靖翔']},push:{mode:'none'}}};
+  assert.equal(submit('notice.create',{text:'舊版',targets:['靖翔']}).ok,true);
   assert.equal(submit('notice.create',{...data,audiences:{...data.audiences,push:{mode:'all'}}}).ok,false);
   for(const period of ['general','important','activity']){
    assert.equal(submit('notice.create',{...data,period,...(period==='activity'?{untilActivity:'L08'}:{})}).ok,true);
    const m=f.rt.head().state.messages.at(-1);
-   assert.equal(m.period,period);assert.deepEqual(m.targets,['小展']);
+   assert.equal(m.period,period);assert.deepEqual(m.targets,['靖翔']);
    assert.equal(submit('notice.ack',{},m.id).status,403);
    assert.equal(submit('notice.withdraw',{},m.id).ok,true);
    assert.equal(f.rt.head().state.messages.at(-1).withdrawn.reason,'manual');
@@ -480,13 +480,13 @@ test("GAS production notices preserve legacy data, enforce audience and keep tra
 });
 
 test('V12 production-mode role matrix with a populated guest list and real command checks',()=>{
- for(const name of ['安安','阿辰','小禾','小展','小琪','小雅','阿光','MIMI','小葵']){
+ for(const name of ['姵吟','啓瑋','小綠','靖翔','婕儀','姿頤','黃囍','KOKO','曉萍']){
   const f=fixture();
   try{
-   const admin=['安安','阿辰','小禾'].includes(name);
-   const canSee=!['阿光','MIMI'].includes(name);
-   const canCheck=admin||['小琪','小雅'].includes(name);
-   const token=name==='小禾'?f.token:randomUUID().replaceAll('-','').repeat(2);
+   const admin=['姵吟','啓瑋','小綠'].includes(name);
+   const canSee=!['黃囍','KOKO'].includes(name);
+   const canCheck=admin||['婕儀','姿頤'].includes(name);
+   const token=name==='小綠'?f.token:randomUUID().replaceAll('-','').repeat(2);
    if(token!==f.token){
     const code=f.api('/api/invites',{name}).result.value;
     assert.ok(f.api('/api/auth/invite',{code,credential:token}).ok);

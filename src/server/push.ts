@@ -286,7 +286,7 @@ export class PushService {
           this.store.db.prepare("UPDATE push_deliveries SET status='cancelled',lease=NULL,last_error='NO_LONGER_VALID' WHERE event_id=? AND device_id=? AND lease=?").run(job.event_id, job.device_id, job.lease); return;
         }
         const payload = JSON.stringify({id: job.event_id, runId: this.runId, kind: i.kind,
-          title: this.config.displayTitle || '雙喜宴・家宴｜推播測試', body: i.key.startsWith('signal:')?'演練 · '+signalLabel(i.version)+'，點此核對收件。':pushLabels[i.kind] + '，請開啟工作台查看。',
+          title: this.config.displayTitle || '王周府・家宴｜推播測試', body: i.key.startsWith('signal:')?'演練 · '+signalLabel(i.version)+'，點此核對收件。':pushLabels[i.kind] + '，請開啟工作台查看。',
           url: '/#push=' + job.event_id, expiresAt: i.expiresAt});
         try {
           await this.sender(JSON.parse(String(job.subscription)), payload, {

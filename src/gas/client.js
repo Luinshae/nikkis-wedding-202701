@@ -369,7 +369,7 @@ showLogin = function (error = "") {
   el("nav").innerHTML = "";
   el("mast").innerHTML = "";
   el("main").innerHTML =
-    '<div class="login-screen"><div class="login-brand"><span class="brandmark" aria-hidden="true">囍</span><h2>雙喜宴・家宴</h2><p class="muted">安安 ＆ 阿辰</p></div><p class="login-copy">請使用主辦人傳給你的個人邀請連結。開啟後即可進入自己的工作台。</p><p class="login-error" role="alert">' +
+    '<div class="login-screen"><div class="login-brand"><span class="brandmark" aria-hidden="true">囍</span><h2>王周府・家宴</h2><p class="muted">姵吟 ＆ 啓瑋</p></div><p class="login-copy">請使用主辦人傳給你的個人邀請連結。開啟後即可進入自己的工作台。</p><p class="login-error" role="alert">' +
     esc(error) +
     '</p><form id="inviteLogin"><label class="formlabel" for="inviteCode">個人邀請碼或連結</label><input id="inviteCode" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primary" type="submit">進入工作台</button></form></div>';
   el("inviteLogin").onsubmit = async (e) => {

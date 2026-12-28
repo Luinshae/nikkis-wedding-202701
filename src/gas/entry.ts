@@ -440,7 +440,7 @@ export function maintenance(action: string) {
 export function ownerInvite() {
   return locked(() => {
     const store = new GasStore(),
-      name = props().getProperty("FAMILY_OWNER_NAME") || "小禾";
+      name = props().getProperty("FAMILY_OWNER_NAME") || "小綠";
     assert(store.actor(name).admin, 403, "初始管理者必須是活動主人或總控。");
     const url = runtimeUrl();
     assert(url && url.endsWith("/exec"), 503, "請先完成網頁應用程式部署。");

@@ -43,7 +43,7 @@ app.get("/__test/invite/:name", (req, res) => {
   const env = rt.head(),
     cred = "1".repeat(64);
   env.sessions[createHash("sha256").update(cred).digest("hex")] = {
-    person: "小禾",
+    person: "小綠",
     csrf: cred,
     expires: Date.now() + 3600000,
     source: "test",
