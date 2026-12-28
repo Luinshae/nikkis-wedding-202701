@@ -6,8 +6,8 @@
 |---|---|
 | npm ci、npm run build:gas、npm run typecheck:gas | 通過 |
 | npm test | 50 / 50 |
-| npm run test:gas | 43 / 43 |
-| npm run test:gas:e2e | 18 / 18 |
+| npm run test:gas | 44 / 44 |
+| npm run test:gas:e2e | 19 / 19 |
 | npm run qa:layout | 30 組畫面、九個身分、重複點擊與日期檢查 |
 | npm run build:push、npm run test:e2e | 11 / 11 |
 | npm run test:push:e2e | 9 / 9 |
@@ -17,3 +17,5 @@
 每次發版核對小螢幕、橫向、桌機、九人角色、公告期限、已讀與確認、撤銷、同名賓客、批次名單、離線重送、時間變更、交接條件、附件及備份還原。確認資料不會因更新版面重建。
 
 多裝置登入分支已驗證跨瀏覽器同時登入、30 天有效期設定、重設代碼及其他身分不受影響。Google 測試使用模擬回應，詳見 [登入演練](DEVICE_LOGIN.md)。
+
+GAS 驗收涵蓋個人代碼、跨瀏覽器登入、撤銷隔離、30 天到期設定和 44 像素觸控區。測試使用本機 GAS 模擬環境。

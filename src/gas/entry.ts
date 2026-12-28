@@ -43,7 +43,7 @@ function fileFolder() {
 }
 function bootstrapResult(store: GasStore, session: ReturnType<GasStore["authenticate"]>) {
   return {
-    config: { mode: store.mode, googleEnabled: false, people: [], gas: true, configured: true },
+    config: { mode: store.mode, googleEnabled: false, people: [], gas: true, multiDevice: true, configured: true },
     session: { person: session.person.name, csrf: session.csrf, expires: session.expires,
       googleEnabled: false, appId: store.env.appId },
     snapshot: store.snapshot(session.person.name),
@@ -61,11 +61,23 @@ export function rpc(input: unknown) {
           mode: "production",
           googleEnabled: false,
           people: [],
-          gas: true,
+          gas: true, multiDevice: true,
           configured: !!props().getProperty("FAMILY_HEAD"),
         },
       };
     const body = req.body;
+    if(path==="/api/auth/personal" && method==="POST"){
+      const d=z.object({code:z.string().regex(/^[a-f0-9]{24}$/),credential:z.string().regex(/^[a-f0-9]{64}$/),remember:z.boolean()}).strict().parse(body);
+      return {ok:true,result:locked(()=>{
+        const cache=CacheService.getScriptCache(),key="personal:"+digest(d.code.slice(0,8)),count=Number(cache.get(key)||0);
+        assert(count<8,429,"此代碼嘗試過於頻繁，請稍後重試。","RATE_LIMIT");
+        cache.put(key,String(count+1),600);
+        const store=new GasStore();
+        store.personal(d.code,d.credential,d.remember);
+        cache.put(key,"0",1);
+        return {ok:true,bootstrap:bootstrapResult(store,store.authenticate(d.credential))};
+      })};
+    }
     if (path === "/api/auth/invite" && method === "POST") {
       const d = z
         .object({
@@ -162,6 +174,10 @@ export function rpc(input: unknown) {
           ),
           version: store.env.state.versions.schedule || 0,
         };
+      }
+      if(path==="/api/access" && method==="POST"){
+        const d=z.object({name:z.string(),action:z.enum(["rotate","remove","others"])}).strict().parse(body);
+        return store.access(d.name,name,digest(req.token!),d.action);
       }
       if (path === "/api/invites" && method === "GET") {
         admin();
@@ -458,6 +474,7 @@ export function backup() {
       ).createFolder("backup-" + new Date().toISOString()),
       env = clone(store.env),
       files = folder.createFolder("附件");
+    env.personalCodes = {};
     env.sessions = {};
     env.invites = {};
     env.uploads = {};
@@ -491,6 +508,7 @@ export function restore() {
     );
     for (const f of Object.values(env.files))
       for (const part of f.chunks) DriveApp.getFileById(part).getSize();
+    env.personalCodes = {};
     env.sessions = {};
     env.invites = {};
     env.uploads = {};

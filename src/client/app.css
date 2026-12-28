@@ -25,3 +25,23 @@ button,input,select,textarea{scroll-margin:14px}.page-scroll{overflow-wrap:anywh
 #dialogbody .row{flex-wrap:wrap}.mast{padding-top:max(12px,env(safe-area-inset-top))}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 @media print{html,body,.app{overflow:visible!important;height:auto!important;max-height:none!important}.app{max-width:none}.preview,.connection,.mobile-nav,.page-controls,dialog,.toast,button{display:none!important}.shell,#main,.page-scroll{display:block!important;overflow:visible!important;height:auto!important}.mast{position:static}.card{break-inside:avoid}}
+
+/* Keep a full touch target, with a smaller status indicator. */
+body button.check[data-action],body .context-prep button.check[data-action]{
+  position:relative;isolation:isolate;display:grid;place-items:center;
+  width:44px;min-width:44px;min-height:44px;height:44px;flex:0 0 44px;
+  background:transparent;border:0;box-shadow:none;color:var(--accent);
+  padding:0;font-size:15px;line-height:1;font-weight:700;opacity:1
+}
+body button.check[data-action]::before,body .context-prep button.check[data-action]::before{
+  content:"";position:absolute;inset:11px;border:1.4px solid #859589;
+  background:var(--paper);border-radius:7px;z-index:-1
+}
+body button.check[data-action].done::before,body .context-prep button.check[data-action].done::before{
+  background:#e3ede2;border-color:#c6dac9;border-radius:50%
+}
+body button.check[data-action].problem{color:var(--warn)}
+body button.check[data-action].problem::before{background:var(--warn-bg);border-color:var(--warn-border)}
+body button.check:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.remember-personal{display:flex;gap:8px;align-items:center;min-height:44px;font-size:14px;margin:8px 0}
+.login-screen .remember-personal input{width:18px;min-height:18px;height:18px;margin:0;accent-color:var(--accent);flex:none}

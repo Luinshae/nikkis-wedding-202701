@@ -24,6 +24,7 @@ export interface Envelope {
   appId: string;
   mode: "production" | "training";
   state: State;
+  personalCodes?: Record<string,string>;
   sessions: Record<
     string,
     { person: string; csrf: string; expires: number; source: string }
@@ -210,7 +211,7 @@ export class GasStore {
     assert(
       s && s.expires > Date.now(),
       401,
-      "登入已到期，請向主辦人取得新的個人邀請。",
+      "登入已到期，請輸入個人代碼或使用新邀請。",
       "AUTH",
     );
     return { ...s, person: this.actor(s.person) };
@@ -307,10 +308,41 @@ export class GasStore {
       c.type === "people.update" &&
       s.people.find((p) => p.name === c.target)?.disabled
     )
-      this.revokeInternal(c.target);
+      { this.revokeInternal(c.target); this.clearCode(c.target); }
     this.env.receipts[key] = { digest: hash, revision: s.revision + 1 };
     this.save();
     return { revision: s.revision, duplicate: false };
+  }
+  private clearCode(name:string) {
+    const codes=this.env.personalCodes ??= {};
+    for(const [key,owner] of Object.entries(codes)) if(owner===name)delete codes[key];
+  }
+  access(name:string,by:string,keep:string,op:"rotate"|"remove"|"others") {
+    assert(name===by||this.actor(by).admin,403,"無權管理此人的登入。","FORBIDDEN");
+    this.actor(name);
+    let code:string|undefined;
+    if(op!=="others"){
+      this.clearCode(name);
+      if(op==="rotate"){
+        code=digest(token()).slice(0,24);
+        this.env.personalCodes![digest(code)]=name;
+      }
+    }
+    for(const [k,s] of Object.entries(this.env.sessions))
+      if(k!==keep&&s.person===name&&(op==="others"||s.source==="personal"))delete this.env.sessions[k];
+    this.audit(by,({rotate:"重設個人代碼",remove:"停用個人代碼",others:"登出其他裝置"})[op]+" · "+name,"access."+op,name);
+    this.save();
+    return code?{ok:true,code}:{ok:true};
+  }
+  personal(value:string,credential:string,remember:boolean) {
+    const name=this.env.personalCodes?.[digest(value)];
+    assert(name,401,"個人代碼無效，請確認或向管理者取得新代碼。","AUTH");
+    this.actor(name);
+    const key=digest(credential);
+    assert(!this.env.sessions[key],409,"請再試一次。");
+    this.env.sessions[key]={person:name,csrf:token(),expires:Date.now()+(remember?720:72)*3600000,source:"personal"};
+    this.audit(name,"使用個人代碼登入","auth.personal",name);
+    this.save();
   }
   revokeInternal(name: string) {
     for (const i of Object.values(this.env.invites))

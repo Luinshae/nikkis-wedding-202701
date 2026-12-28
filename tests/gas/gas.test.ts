@@ -518,3 +518,32 @@ test('V12 conflicting edits cannot overwrite another operator and retries return
   assert.equal(f.rt.head().state.guests[0].table,2);
  }finally{f.close()}
 });
+
+test("personal codes isolate identities and preserve existing invite sessions",()=>{
+  const f=fixture();
+  try{
+    const issue=(name:string)=>f.api("/api/access",{name,action:"rotate"});
+    const login=(code:string,key:string,remember=true)=>f.api("/api/auth/personal",{code,credential:key.repeat(64),remember},"");
+    const session=(key:string)=>f.api("/api/session",undefined,key.repeat(64));
+    const code=issue("姵吟").result.code,staff=issue("靖翔").result.code;
+    assert.match(code,/^[a-f0-9]{24}$/);
+    assert.equal(login(code,"b").ok,true);
+    assert.equal(login(code,"c",false).ok,true);
+    assert.equal(session("b").result.person,"姵吟");
+    assert(session("b").result.expires>Date.now()+29*86400000);
+    assert(session("c").result.expires<=Date.now()+72*3600000);
+    assert.equal(login(staff,"d").ok,true);
+    assert.equal(f.api("/api/access",{name:"姵吟",action:"rotate"},"d".repeat(64)).status,403);
+    assert.equal(JSON.stringify(f.api("/api/bootstrap")).includes(code),false);
+    assert.equal(f.api("/api/access",{name:"姵吟",action:"others"},"b".repeat(64)).ok,true);
+    assert.equal(session("c").status,401);
+    assert(session("b").ok);
+    const next=issue("姵吟").result.code;
+    assert.equal(session("b").status,401);
+    assert.equal(login(code,"e").status,401);
+    assert(login(next,"e").ok);
+    assert(f.api("/api/access",{name:"姵吟",action:"remove"}).ok);
+    assert.equal(login(next,"f").status,401);
+    assert(session("a").ok&&session("d").ok);
+  }finally{f.close();}
+});

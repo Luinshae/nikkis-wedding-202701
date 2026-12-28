@@ -369,21 +369,29 @@ showLogin = function (error = "") {
   el("nav").innerHTML = "";
   el("mast").innerHTML = "";
   el("main").innerHTML =
-    '<div class="login-screen"><div class="login-brand"><span class="brandmark" aria-hidden="true">囍</span><h2>王周府・家宴</h2><p class="muted">姵吟 ＆ 啓瑋</p></div><p class="login-copy">請使用主辦人傳給你的個人邀請連結。開啟後即可進入自己的工作台。</p><p class="login-error" role="alert">' +
+    '<div class="login-screen"><div class="login-brand"><span class="brandmark" aria-hidden="true">囍</span><h2>王周府・家宴</h2><p class="muted">姵吟 ＆ 啓瑋</p></div><p class="login-copy">第一次請使用個人邀請。換瀏覽器時，請輸入在原裝置「帳號」裡產生的個人代碼。</p><p class="login-error" role="alert">' +
     esc(error) +
-    '</p><form id="inviteLogin"><label class="formlabel" for="inviteCode">個人邀請碼或連結</label><input id="inviteCode" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primary" type="submit">進入工作台</button></form></div>';
+    '</p><form id="inviteLogin"><label class="formlabel" for="inviteCode">個人代碼或邀請連結</label><input type="password" id="inviteCode" autocomplete="off" autocapitalize="off" spellcheck="false" required><label class="remember-personal"><input type="checkbox" id="rememberPersonal">用個人代碼在私人裝置保持登入 30 天</label><button class="primary" type="submit">進入工作台</button></form></div>';
   el("inviteLogin").onsubmit = async (e) => {
     e.preventDefault();
     const b = e.target.querySelector("button");
     b.disabled = true;
     try {
-      await redeemInvite(inviteCode(el("inviteCode").value));
+      const value=inviteCode(el("inviteCode").value),code=value.replace(/[ -]/g,"").toLowerCase();
+      if(/^[a-f0-9]{24}$/.test(code)){
+        const credential=newCredential();
+        await api("/api/auth/personal",{method:"POST",body:{code,credential,remember:el("rememberPersonal").checked}});
+        await rememberCredential(credential);
+        await clearSnapshot();
+        gasPendingInvite="";
+        try { google.script.history.replace({}, {}, ""); } catch {}
+      }else await redeemInvite(value);
       await boot();
     } catch (err) {
       showLogin(err.message);
     }
   };
-  connection(error || "請使用個人邀請進入工作台");
+  connection(error || "請使用個人代碼或邀請進入工作台");
 };
 trainingBar = function () {
   el("trainingBar").classList.add("hide");
@@ -474,9 +482,10 @@ invite = async function (name) {
               : latest.expires < Date.now()
                 ? "已到期"
                 : "等待使用") +
-        '</p><p class="muted">單次邀請 72 小時有效。登入後可使用 72 小時。重新核發會撤銷舊邀請與此人的登入，請私下分享。</p><div class="row wrap">' +
+        '</p><p class="muted">單次邀請 72 小時有效。登入後可使用 72 小時。重新核發會撤銷舊邀請與此人的登入。若要停用個人代碼，請另至「個人代碼與裝置」。</p><div class="row wrap">' +
         btn("產生／重新核發邀請", "issueinvite:" + name, "primary") +
         btn("撤銷邀請", "revokeinvite:" + name, "danger") +
+        btn("個人代碼與裝置","access:"+name) +
         btn("角色與帳號設定", "editperson:" + name) +
         "</div>",
     );

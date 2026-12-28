@@ -453,3 +453,27 @@ test('GAS phase one keeps announcements in-app, supports targeted confirmation a
   await app.locator('#topNotices [data-action="noticehistory"]').click();
   await expect(app.locator('.notice-history button').filter({hasText:'第一階段置頂測試'}).first()).toContainText('手動撤下');
 });
+
+test("GAS personal code sign-in on a second browser with compact task checks",async({page,browser})=>{
+  const a=await login(page,'姵吟'),other=await browser.newPage({viewport:{width:375,height:812}});
+  try{
+    await a.locator('#connection [data-action="account"]').click();
+    for(const act of ['access:姵吟','accesscheck:rotate,姵吟','accessdo:rotate,姵吟'])
+      await a.locator('[data-action="'+act+'"]').click({timeout:5000});
+    const code=await a.locator('#newPersonalCode').innerText({timeout:6000});
+    await other.goto('/exec');
+    const b=ui(other);
+    await b.locator('#inviteCode').fill(code);
+    await b.locator('#rememberPersonal').check();
+    await b.locator('#inviteLogin button').click();
+    await expect(b.locator('#mast')).toContainText('姵吟');
+    await other.reload();
+    await expect(b.locator('#mast')).toContainText('姵吟');
+    await b.locator('#mobile [data-action="page:work"]').click();
+    const check=b.locator('button.check').first();
+    await expect(check).toBeVisible({timeout:5000});
+    const sizes=await check.evaluate(el=>[el.getBoundingClientRect().width,getComputedStyle(el,'::before').left,getComputedStyle(el).backgroundColor]);
+    expect(sizes).toEqual([44,'11px','rgba(0, 0, 0, 0)']);
+    await page.reload();await expect(a.locator('#mast')).toContainText('姵吟');
+  }finally{await other.close();}
+});

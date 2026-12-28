@@ -1,8 +1,8 @@
 # Nikki 家宴工作台
 
-本分支新增 [多裝置登入演練與驗收步驟](docs/DEVICE_LOGIN.md)。僅供本機測試，Google 真實帳號驗收及正式 GAS 整合仍待完成。
+[多裝置登入與驗收步驟](docs/DEVICE_LOGIN.md) 適用 GAS 個人代碼與本機演練。Google 帳號綁定只在 Node 測試流程提供，GAS 仍免 Google 授權。
 
-給 Nikki 和接手開發的 AI。這份專案以已上線的 GAS V14 為基礎，附上可在本機操作的九人演練環境。保留原本九人姓名、家宴名稱、角色及分工，沒有原活動的資料庫、邀請、部署識別碼或 Google 憑證。
+給 Nikki 和接手開發的 AI。這份專案以已上線的 GAS V15 為基礎，附上可在本機操作的九人演練環境。保留原本九人姓名、家宴名稱、角色及分工，沒有原活動的資料庫、邀請、部署識別碼或 Google 憑證。
 
 **先讀 [HANDOFF.md](HANDOFF.md)**，再看 [AI 開發指引](AGENTS.md)、[建立自己的 GAS](docs/GAS_SETUP.md) 和 [驗收紀錄](docs/QA.md)。
 
