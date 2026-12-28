@@ -1,0 +1,15 @@
+import {generateVAPIDKeys} from 'web-push';
+import {Store} from '../src/server/store.ts';
+import {PushService} from '../src/server/push.ts';
+import {createApp} from '../src/server/app.ts';
+import {mkdtempSync,readFileSync,mkdirSync} from 'node:fs';
+if(!readFileSync('dist/public/app.js','utf8').includes('liveNext'))throw Error('請先執行 npm run build:push');
+mkdirSync('.local/push',{recursive:true,mode:0o700});
+const resume=process.argv[2];
+if(resume&&!/^live-preview-[a-zA-Z0-9]+$/.test(resume))throw Error('無效的演練目錄');
+const store=new Store(resume?'.local/push/'+resume:mkdtempSync('.local/push/live-preview-'),'training');
+const origin='http://127.0.0.1:4317';
+const push=new PushService(store,{...generateVAPIDKeys(),origin,subject:'mailto:test@example.com',isolated:true});
+const app=createApp(store,origin,{push});
+const server=app.listen(4317,'127.0.0.1',()=>{push.start();console.log(origin);});
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{push.stop();server.closeAllConnections();server.close(()=>store.close());});

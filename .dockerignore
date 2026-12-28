@@ -1,0 +1,14 @@
+node_modules
+dist
+data
+.env
+.env.*
+test-results
+playwright-report
+docs/screenshots
+docs/source-review
+.git
+.local
+.clasp*
+gas-dist
+*.zip

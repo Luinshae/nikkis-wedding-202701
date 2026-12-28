@@ -1,0 +1,55 @@
+{
+  "name": "family-event-operations",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.13.0"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --import tsx --watch src/server/index.ts",
+    "start": "node --env-file-if-exists=.env dist/src/server/index.js",
+    "build": "node scripts/build.mjs && tsc",
+    "typecheck": "tsc --noEmit",
+    "seed": "node --env-file-if-exists=.env dist/scripts/seed.js",
+    "bootstrap": "node --env-file-if-exists=.env dist/scripts/bootstrap.js",
+    "backup": "node --env-file-if-exists=.env dist/scripts/backup.js",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run build",
+    "build:gas": "npm run build && node scripts/build-gas.mjs",
+    "test:gas": "STORE_PLATFORM=gas node --import tsx --test tests/domain.test.ts tests/gas/*.test.ts",
+    "preview:gas": "node --import tsx scripts/gas-preview.mjs",
+    "typecheck:gas": "tsc -p tsconfig.gas.json",
+    "test:gas:e2e": "playwright test -c playwright.gas.config.ts",
+    "build:push": "PUSH_BUILD=1 npm run build",
+    "test:push:e2e": "playwright test -c playwright.push.config.ts",
+    "start:push:probe": "node --import tsx scripts/push-mobile-probe.mjs",
+    "pretest": "node -e \"require('node:fs').mkdirSync('test-results',{recursive:true})\"",
+    "pretest:gas": "node -e \"require('node:fs').mkdirSync('test-results',{recursive:true})\"",
+    "rehearse": "npm run build:push && node --import tsx scripts/live-preview.mjs",
+    "qa:layout": "CHECK_UNDATED=1 node scripts/qa-gas-layout.mjs"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "google-auth-library": "^11.4.1",
+    "helmet": "^9.0.0",
+    "qrcode": "^1.5.4",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/web-push": "^3.6.4",
+    "acorn": "^8.19.2",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

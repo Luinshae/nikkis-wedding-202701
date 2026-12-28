@@ -1,0 +1,14 @@
+import {writeFile,mkdir} from 'node:fs/promises';
+import {initialState} from '../src/gas/seed.ts';
+const state=initialState('production'),at='2026-12-22T00:00:00.000Z';
+state.settings={eventDate:'2026-12-22',timezone:'Asia/Taipei',venue:'隔離效能驗收',gameRules:'隔離測試規則',gameMinutes:8,confirmed:true};
+state.guests=Array.from({length:2000},(_,i)=>({id:'perf-guest-'+i,name:'效能測試賓客'+i,session:i%2?'晚宴':'午宴',table:i%200+1,count:1,arrived:false,at:'',by:''}));
+state.messages=Array.from({length:1000},(_,i)=>({id:'perf-message-'+i,by:'小展',text:'隔離效能測試訊息 '+i,time:'08:00',at,type:'chat',mentions:[]}));
+state.logs=Array.from({length:2000},(_,i)=>({id:'perf-log-'+i,who:'小禾',text:'隔離效能測試紀錄 '+i,type:'fixture',time:'08:00',at}));
+state.extra=Array.from({length:100},(_,i)=>({id:'perf-extra-'+i,activity:'D01',name:'效能測試交辦 '+i,when:'現場',type:'勾選',owner:'小展',reporter:'',scope:'單次',gate:'不阻擋',criteria:'測試',createdBy:'小禾',createdAt:'08:00',assignees:['小展'],completionMode:'individual',responses:{},sharedResult:null,history:[]}));
+state.issues=Array.from({length:100},(_,i)=>({id:'perf-issue-'+i,activity:'D01',title:'效能測試異常 '+i,body:'隔離驗收',by:'小展',assignee:'小展',priority:'later',state:'open',notes:[]}));
+state.tables=Array.from({length:200},(_,i)=>({n:i+1,ready:false,done:false,rule:'隔離測試',items:'測試道具',method:'測試',fallback:'測試備案'}));
+const env={schema:1,appId:'isolated-fixture',mode:'production',state,sessions:{},invites:{},receipts:{},uploads:{},files:{}};
+await mkdir('tests/gas',{recursive:true});
+await writeFile('tests/gas/full-performance-fixture.json',JSON.stringify(env));
+console.log(JSON.stringify({guests:state.guests.length,messages:state.messages.length,logs:state.logs.length,extra:state.extra.length,issues:state.issues.length,tables:state.tables.length,bytes:Buffer.byteLength(JSON.stringify(env))}));
