@@ -197,7 +197,18 @@ function showLogin(error=''){
   person=null;state=null;el('trainingBar').classList.add('hide');el('topNotices').innerHTML='';el('mobile').innerHTML='';el('mast').innerHTML='';
   const authError=new URLSearchParams(location.search).get('authError');
   el('main').innerHTML='<div class="login-screen"><div class="login-brand"><span class="brandmark" aria-hidden="true">囍</span><h2>王周府・家宴</h2><p class="muted">姵吟 ＆ 啓瑋</p></div><p class="login-copy">工作人員登入後，即可查看最新流程、回報工作並與現場夥伴協作。</p><div class="login-error" role="alert">'+esc(error||authError||'')+'</div>'+(appConfig?.googleEnabled?'<a class="download-link" href="/api/auth/google">使用 Google 帳號登入</a>':'<p class="muted">Google 登入尚未設定，可先使用個人邀請。</p>')+'<form id="inviteLogin"><label class="formlabel" for="inviteCode">個人邀請碼</label><input id="inviteCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼上邀請碼或邀請連結" required><button class="primary" type="submit">使用邀請登入</button></form>'+(appConfig?.mode==='training'?'<div class="rule"></div><strong>獨立演練環境</strong><p class="muted">以下僅用於角色驗收；賓客與現場紀錄為示範，操作會儲存在獨立測試資料庫。</p><div class="training-choices">'+appConfig.people.map(p=>btn(esc(p.name)+'<small style="display:block">'+esc(p.role)+'</small>','traininglogin:'+p.name)).join('')+'</div>':'')+'</div>';
-  el('inviteLogin').onsubmit=async e=>{e.preventDefault();let code=el('inviteCode').value.trim();if(code.includes('#invite='))code=code.split('#invite=')[1];try{await api('/api/auth/invite',{method:'POST',body:JSON.stringify({code})});await clearSnapshot();await boot();}catch(e){showLogin(e.message);}};
+  if(appConfig?.multiDevice){
+    const input=el('inviteCode');
+    input.type='password';
+    input.placeholder='貼上個人代碼或邀請連結';
+    input.labels[0].textContent='個人代碼或單次邀請';
+    const submit=el('inviteLogin').querySelector('button');
+    if(!new URLSearchParams(location.hash.slice(1)).has('invite'))submit.textContent='進入家宴';
+    submit.insertAdjacentHTML('beforebegin','<label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:14px"><input id="rememberDevice" type="checkbox" style="width:18px;height:18px;margin:0">在私人裝置保持登入 30 天</label>');
+    const google=document.querySelector('.login-screen a[href="/api/auth/google"]');
+    if(google)el('rememberDevice').onchange=()=>{google.href='/api/auth/google?remember='+(el('rememberDevice').checked?'1':'0');};
+  }
+  el('inviteLogin').onsubmit=async e=>{e.preventDefault();let code=el('inviteCode').value.trim();if(code.includes('#invite='))code=code.split('#invite=')[1];try{await api(appConfig?.multiDevice&&code.length<32?'/api/auth/personal':'/api/auth/invite',{method:'POST',body:JSON.stringify({code,remember:!!el('rememberDevice')?.checked})});await clearSnapshot();await boot();}catch(e){showLogin(e.message);}};
   const fragment=new URLSearchParams(location.hash.slice(1));if(fragment.has('invite')){el('inviteCode').value=fragment.get('invite');history.replaceState(null,'',location.pathname);}
   connection(error||'請登入活動工作台');
 }
@@ -208,10 +219,10 @@ async function boot(){
   catch(e){if(e.status===401){await clearSnapshot();showLogin();return;}const cache=await localGet('snapshot').catch(()=>null);if(cache?.session?.expires>Date.now()){sessionInfo=cache.session;appConfig=cache.config;outbox=await localGet('outbox:'+sessionInfo.person)||[];online=false;applySnapshot(cache.snapshot);trainingBar();connectStream();}else showLogin('無法連線，且本機沒有可使用的離線資料。');}
 }
 function confirmCommand(title,body,c){pendingConfirm=c;modalOpen(title,'<p>'+esc(body)+'</p><div class="row" style="margin-top:16px">'+btn('取消','close')+btn('確認','confirmcommand','primary')+'</div>');}
-function account(){modalOpen('帳號與同步','<h3>'+esc(person.name)+'</h3><p class="muted">'+esc(roleLabel(person))+'</p><p class="version-label">'+(appConfig.mode==='training'?'隔離演練環境':'正式資料環境')+' · 版本 '+state.revision+'</p>'+(appConfig.googleEnabled?'<a class="download-link fullwidth" href="/api/auth/google?link=1">綁定此 Google 帳號</a>':'')+'<div class="rule"></div><h3>待同步操作 · '+outbox.length+'</h3>'+outbox.map((x,i)=>'<div class="issue-note"><strong>'+esc(x.command.type)+'</strong><p>'+esc(x.status==='failed'?x.error:'等待重新連線，尚未正式完成')+'</p>'+btn('捨棄','discardqueue:'+i,'ghost slim')+(x.status==='failed'?btn('檢查後重新提交','retryqueue:'+i,'slim'):'')+'</div>').join('')+btn('重新連線／重試','reconnect','primary fullwidth')+'<div class="rule"></div><a class="download-link fullwidth" href="/api/offline-rundown">下載我的流程與工作備份</a><p class="muted">此裝置保留最近同步資料供離線閱讀；登出時會清除本機快取。</p>'+btn('登出並清除本機資料','logout','danger fullwidth','style="margin-top:10px"'));}
+function account(){modalOpen('帳號與同步','<h3>'+esc(person.name)+'</h3><p class="muted">'+esc(roleLabel(person))+'</p><p class="version-label">'+(appConfig.mode==='training'?'隔離演練環境':'正式資料環境')+' · 版本 '+state.revision+'</p>'+(appConfig.multiDevice?'<p class="muted">此裝置登入至 '+esc(new Date(sessionInfo.expires).toLocaleString('zh-TW'))+'</p>'+btn('個人代碼與裝置','access:'+person.name,'fullwidth'):'')+(appConfig.googleEnabled?'<a class="download-link fullwidth" href="/api/auth/google?link=1'+(appConfig.multiDevice&&sessionInfo.expires>Date.now()+72*3600000?'&amp;remember=1':'')+'" >綁定此 Google 帳號</a>':'')+'<div class="rule"></div><h3>待同步操作 · '+outbox.length+'</h3>'+outbox.map((x,i)=>'<div class="issue-note"><strong>'+esc(x.command.type)+'</strong><p>'+esc(x.status==='failed'?x.error:'等待重新連線，尚未正式完成')+'</p>'+btn('捨棄','discardqueue:'+i,'ghost slim')+(x.status==='failed'?btn('檢查後重新提交','retryqueue:'+i,'slim'):'')+'</div>').join('')+btn('重新連線／重試','reconnect','primary fullwidth')+'<div class="rule"></div><a class="download-link fullwidth" href="/api/offline-rundown">下載我的流程與工作備份</a><p class="muted">此裝置保留最近同步資料供離線閱讀；登出時會清除本機快取。</p>'+btn('登出並清除本機資料','logout','danger fullwidth','style="margin-top:10px"'));}
 async function invite(name){
   if(!person.admin)return;
-  try{const list=await api('/api/invites'),latest=list.find(x=>x.person===name),p=people.find(p=>p.name===name);modalOpen(name+' · 邀請管理','<p>帳號：'+(p.disabled?'已停用':'啟用中')+'</p><p>Google 綁定：'+(p.googleLinked?esc(p.email||'已綁定'):'尚未綁定')+'</p><p>邀請：'+(!latest?'未核發':latest.revoked?'已撤銷':latest.used?'已使用':latest.expires<Date.now()?'已到期':'等待使用')+'</p><p class="muted">邀請單次使用，72 小時有效。重新核發會撤銷舊邀請與其登入狀態。請自行私下分享。</p><div class="row wrap" style="margin-top:12px">'+btn('產生／重新核發邀請','issueinvite:'+name,'primary')+btn('撤銷邀請','revokeinvite:'+name,'danger')+btn('角色與帳號設定','editperson:'+name)+'</div>');}catch(e){showError(e);}
+  try{const list=await api('/api/invites'),latest=list.find(x=>x.person===name),p=people.find(p=>p.name===name);modalOpen(name+' · 邀請管理','<p>帳號：'+(p.disabled?'已停用':'啟用中')+'</p><p>Google 綁定：'+(p.googleLinked?esc(p.email||'已綁定'):'尚未綁定')+'</p><p>邀請：'+(!latest?'未核發':latest.revoked?'已撤銷':latest.used?'已使用':latest.expires<Date.now()?'已到期':'等待使用')+'</p><p class="muted">邀請單次使用，72 小時有效。重新核發會撤銷舊邀請與其登入狀態。請自行私下分享。</p><div class="row wrap" style="margin-top:12px">'+btn('產生／重新核發邀請','issueinvite:'+name,'primary')+btn('撤銷邀請','revokeinvite:'+name,'danger')+(appConfig.multiDevice?btn('個人代碼與裝置','access:'+name):'')+btn('角色與帳號設定','editperson:'+name)+'</div>');}catch(e){showError(e);}
 }
 function settingsForm(){
   const s=state.settings;modalOpen('活動設定','<div class="form-grid"><label for="eventDate">活動日期（台北時間）</label><input id="eventDate" type="date" value="'+esc(s.eventDate)+'"><label for="venue">場地／補充位置</label><input id="venue" value="'+esc(s.venue)+'"><label for="gameRules">已定案遊戲規則</label><textarea id="gameRules" rows="5">'+esc(s.gameRules)+'</textarea><label for="gameMinutes">每桌分鐘</label><input id="gameMinutes" type="number" min="1" max="60" value="'+s.gameMinutes+'"><label class="checkbox-row"><input id="gameConfirmed" type="checkbox" '+(s.confirmed?'checked':'')+'>規則、判勝及備案已與新人確認</label></div>'+btn('儲存活動設定','savesettings','primary fullwidth')+'<div class="rule"></div><h3>遊戲桌次與每桌安排</h3><p class="muted">每行：桌號 | 規則 | 道具 | 執行方式 | 備案。只填桌號時沿用共用規則。已開始或完成的桌次不可刪除。</p><label class="formlabel" for="tableConfig">實際桌次</label><textarea id="tableConfig" rows="7">'+esc(state.tables.map(t=>[t.n,t.rule||'',t.items||'',t.method||'',t.fallback||''].join(' | ')).join('\n'))+'</textarea>'+btn('儲存桌次','savetableconfig','primary fullwidth'));
@@ -240,10 +251,30 @@ async function action(s){
     if(k==='reload'){await boot();return;}
     if(k==='traininglogin'){
       if(outbox.length){showError(new Error('仍有待同步操作，請先同步或在帳號頁捨棄後再切換身分。'));return;}
-      stream?.close();await api('/api/auth/training',{method:'POST',body:JSON.stringify({name:id})});await clearSnapshot();clearViewPositions();page='home';workFilter='mine';modal.close();await boot();return;
+      stream?.close();await api('/api/auth/training',{method:'POST',body:JSON.stringify({name:id,remember:!!el('rememberDevice')?.checked})});await clearSnapshot();clearViewPositions();page='home';workFilter='mine';modal.close();await boot();return;
     }
     if(!person)return;
     if(k==='account'){account();return;}
+    if(appConfig.multiDevice&&k==='access'){
+      modalOpen(id+' · 登入管理','<p>換瀏覽器時，用同一組個人代碼即可登入。請勿分享給其他人。</p><div style="display:grid;gap:10px">'+btn('產生或重設個人代碼','accesscheck:rotate,'+id,'primary')+btn('停用個人代碼','accesscheck:remove,'+id)+btn('登出其他裝置','accesscheck:others,'+id,'danger')+'</div>');return;
+    }
+    if(appConfig.multiDevice&&k==='accesscheck'){
+      const op=id.split(',')[0],name=id.slice(op.length+1);
+      const note=op==='others'?'將登出此人的其他裝置。若代碼可能外洩，請一併重設。':'舊代碼會失效，其他使用舊代碼登入的裝置將登出。邀請及 Google 登入不受影響。';
+      modalOpen(name+' · '+({rotate:'重設個人代碼',remove:'停用個人代碼',others:'登出其他裝置'})[op],'<p>'+note+'</p>'+btn('取消','access:'+name)+btn('確認','accessdo:'+id,'primary'));return;
+    }
+    if(appConfig.multiDevice&&k==='accessdo'){
+      const op=id.split(',')[0],name=id.slice(op.length+1);
+      {
+        const result=await api('/api/access',{method:'POST',body:JSON.stringify({name,action:op})});
+        if(result.code){
+          modal.addEventListener('close',()=>{el('newPersonalCode')?.remove();},{once:true});
+          modalOpen(name+' · 個人代碼','<p>只顯示這一次，請存入密碼管理器。代碼可重複使用，直到重設或停用。</p><output id="newPersonalCode" style="display:block;overflow-wrap:anywhere;letter-spacing:1px;margin:18px 0">'+esc(result.code.match(/.{4}/g).join('-'))+'</output>'+btn('複製代碼','copyaccess','primary fullwidth'));
+        }else modalOpen(name+' · 已完成','<p>'+(op==='others'?'其他裝置已登出。':'個人代碼已停用。')+'</p>');
+      }
+      return;
+    }
+    if(k==='copyaccess'){await navigator.clipboard.writeText(el('newPersonalCode').textContent);toast('已複製個人代碼');return;}
     if(k==='logout'){
       if(outbox.length){showError(new Error('尚有未同步操作，請先同步或明確捨棄。'));return;}
       await api('/api/auth/logout',{method:'POST',body:'{}'});stream?.close();await clearLocal();modal.close();showLogin();return;

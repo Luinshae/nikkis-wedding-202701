@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import QRCode from 'qrcode';
 import { OAuth2Client } from 'google-auth-library';
 import { z, ZodError } from 'zod';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync, unlinkSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { Store, hash, token } from './store.js';
@@ -32,15 +32,59 @@ export function createApp(store:Store,origin:string,options:{push?:PushService,p
   const auth=(req:Request,res:Response,next:NextFunction)=>{try{res.locals.session=store.authenticate(req.cookies[sessionCookie]);if(!['GET','HEAD'].includes(req.method)){originCheck(req);assert(req.get('x-csrf-token')===res.locals.session.csrf,403,'登入驗證已更新，請重新載入。','CSRF');}next();}catch(e){next(e);}};
   const admin=(_req:Request,res:Response,next:NextFunction)=>{try{assert(res.locals.session.person.admin,403,'僅管理者可使用此功能。','FORBIDDEN');next();}catch(e){next(e);}};
   const setSession=(res:Response,s:ReturnType<Store['session']>)=>res.cookie(sessionCookie,s.value,{httpOnly:true,sameSite:'lax',secure,path:'/',expires:new Date(s.expires)});
+  const multiDevice=store.mode==='training';
   const googleEnabled=!!(process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET);
   const google=()=>new OAuth2Client(process.env.GOOGLE_CLIENT_ID,process.env.GOOGLE_CLIENT_SECRET,origin+'/api/auth/google/callback');
   app.get('/api/health',(_req,res)=>res.json({ok:true,mode:store.mode,revision:store.read().revision}));
-  app.get('/api/config',(_req,res)=>res.json({mode:store.mode,googleEnabled,pushEnabled:!!options.push,pushIsolated:!!options.push,polling:!!options.polling,people:store.mode==='training'?seed.people.map(p=>({name:p.name,role:p.role})):[]}));
-  app.post('/api/auth/training',(req,res)=>{originCheck(req);assert(store.mode==='training',404,'路徑不存在。');const name=z.string().parse(req.body.name);setSession(res,store.session(name,'training'));res.json({ok:true});});
-  app.post('/api/auth/invite',(req,res)=>{originCheck(req);const code=z.string().trim().min(32).max(200).parse(req.body.code);setSession(res,options.push&&code.startsWith('install_')?options.push.redeemInstall(code):store.redeem(code));res.json({ok:true});});
+  app.get('/api/config',(_req,res)=>res.json({mode:store.mode,multiDevice,googleEnabled,pushEnabled:!!options.push,pushIsolated:!!options.push,polling:!!options.polling,people:store.mode==='training'?seed.people.map(p=>({name:p.name,role:p.role})):[]}));
+  app.post('/api/auth/training',(req,res)=>{originCheck(req);assert(store.mode==='training',404,'路徑不存在。');const name=z.string().parse(req.body.name);setSession(res,store.session(name,'training',req.body.remember===true));res.json({ok:true});});
+  app.post('/api/auth/invite',(req,res)=>{originCheck(req);const code=z.string().trim().min(32).max(200).parse(req.body.code);setSession(res,options.push&&code.startsWith('install_')?options.push.redeemInstall(code):store.redeem(code,req.body.remember===true));res.json({ok:true});});
+  if(multiDevice){
+    const attempts=new Map<string,{until:number,count:number}>();
+    app.post('/api/auth/personal',(req,res)=>{
+      originCheck(req);
+      const ip=req.ip||'local',now=Date.now();
+      for(const [key,v] of attempts)if(v.until<=now)attempts.delete(key);
+      const bucket=attempts.get(ip)??{until:now+600000,count:0};
+      attempts.set(ip,bucket);
+      assert(bucket.count<8,429,'嘗試次數過多，請稍後再試。');
+      bucket.count++;
+      const code=z.string().max(64).parse(req.body.code).replace(/[ -]/g,'').toLowerCase();
+      const row=store.db.prepare('SELECT person FROM personal_codes WHERE digest=?').get(hash(code));
+      assert(row,401,'個人代碼無效，請確認或向管理者取得新代碼。');
+      setSession(res,store.session(String(row.person),'personal',req.body.remember===true));
+      bucket.count--;
+      res.json({ok:true});
+    });
+    app.post('/api/access',auth,(req,res)=>{
+      const {name,action}=z.object({name:z.string(),action:z.enum(['rotate','remove','others'])}).parse(req.body);
+      const actor=res.locals.session.person;
+      assert(actor.admin||name===actor.name,403,'沒有權限管理此帳號。');
+      const result=store.transaction(()=>{
+        const state=store.read();
+        store.actor(state,name);
+        const keep=hash(req.cookies[sessionCookie]);
+        let code:string|undefined;
+        if(action==='others'){
+          store.db.prepare('DELETE FROM sessions WHERE person=? AND hash<>?').run(name,keep);
+        }else{
+          store.db.prepare('DELETE FROM personal_codes WHERE person=?').run(name);
+          store.db.prepare("DELETE FROM sessions WHERE person=? AND source='personal' AND hash<>?").run(name,keep);
+          if(action==='rotate'){
+            code=randomBytes(12).toString('hex');
+            store.db.prepare('INSERT INTO personal_codes VALUES(?,?)').run(name,hash(code));
+          }
+        }
+        store.audit(state,actor.name,({rotate:'換發個人代碼',remove:'停用個人代碼',others:'登出其他裝置'})[action]+' · '+name,'access.'+action,name);
+        store.save(state);
+        return {ok:true,code};
+      });
+      res.json(result);
+    });
+  }
   app.get('/api/auth/google',async(req,res)=>{
     assert(googleEnabled,503,'尚未設定獨立 Google OAuth 專案。');
-    const client=google(),state=token(),browser=token(),codes=await client.generateCodeVerifierAsync();let person:string|null=null;
+    const client=google(),state=token(),browser=(multiDevice&&req.query.remember==='1'?'long.':'short.')+token(),codes=await client.generateCodeVerifierAsync();let person:string|null=null;
     if(req.query.link==='1')person=store.authenticate(req.cookies[sessionCookie]).person.name;
     store.db.prepare('INSERT INTO oauth_states(hash,browser_hash,person,verifier,expires) VALUES(?,?,?,?,?)').run(hash(state),hash(browser),person,codes.codeVerifier,Date.now()+600000);
     res.cookie('family_oauth',browser,{httpOnly:true,sameSite:'lax',secure,maxAge:600000,path:'/api/auth/google'});
@@ -57,7 +101,7 @@ export function createApp(store:Store,origin:string,options:{push?:PushService,p
         if(row.person){const current=store.authenticate(req.cookies[sessionCookie]);assert(current.person.name===row.person,401,'綁定帳號的登入狀態已失效。');assert(!p||p.name===row.person,409,'此 Google 帳號已綁定其他人員。');p=store.actor(s,String(row.person));assert(!p.googleSub||p.googleSub===payload.sub,409,'已綁定其他 Google 帳號。');p.googleSub=payload.sub;p.email=payload.email;store.audit(s,p.name,'綁定 Google 帳號','auth.link',p.name);store.save(s);}
         assert(p&&!p.disabled,403,'此 Google 帳號尚未受邀。請先使用個人邀請登入並綁定帳號。');return p.name;
       });
-      setSession(res,store.session(name));res.clearCookie('family_oauth',{path:'/api/auth/google'});res.redirect('/');
+      setSession(res,store.session(name,'google',browser.startsWith('long.')));res.clearCookie('family_oauth',{path:'/api/auth/google'});res.redirect('/');
     }catch(e){const message=e instanceof AppError?e.message:'Google 驗證失敗，請重新登入。';res.redirect('/?authError='+encodeURIComponent(message));}
   });
   app.post('/api/auth/logout',auth,(req,res)=>{store.db.prepare('DELETE FROM sessions WHERE hash=?').run(hash(req.cookies[sessionCookie]));res.clearCookie(sessionCookie,{path:'/'});res.json({ok:true});});

@@ -125,3 +125,34 @@ test('personal invitation logs in once and revocation removes live access',async
     await action(a.page,'close');await action(a.page,'invite:驗收邀請帳號');await action(a.page,'revokeinvite:驗收邀請帳號');await action(a.page,'confirmrevoke:驗收邀請帳號');await expect(guest.locator('.login-screen')).toBeVisible();await expect(guest.locator('#mast')).toBeEmpty();
   }finally{await a.context.close();await context.close();}
 });
+
+test('personal code works across browsers, survives reload and rotates for one person only',async({page,browser})=>{
+  await login(page,'小綠');
+  const nikki=await newUser(browser,'姵吟'),second=await browser.newPage({viewport:{width:375,height:812}});
+  const issue=async()=>{
+    await page.locator('#connection [data-action="account"]').click();
+    await action(page,'access:小綠');
+    await action(page,'accesscheck:rotate,小綠');
+    await action(page,'accessdo:rotate,小綠');
+    const code=await page.locator('#newPersonalCode').innerText();
+    await action(page,'close');
+    return code;
+  };
+  try{
+    const code=await issue();
+    await second.goto('/');
+    await second.locator('#inviteCode').fill(code);
+    await second.locator('#rememberDevice').check();
+    await second.locator('#inviteLogin button').click();
+    await expect(second.locator('#mast')).toContainText('小綠');
+    await second.reload();await settle(second);
+    const cookie=(await second.context().cookies()).find(c=>c.name==='family_session');
+    expect(cookie!.expires-Date.now()/1000).toBeGreaterThan(29*86400);
+    expect(await issue()).not.toBe(code);
+    await second.reload();await expect(second.locator('#inviteLogin')).toBeVisible();
+    await second.locator('#inviteCode').fill(code);await second.locator('#inviteLogin button').click();
+    await expect(second.locator('.login-error')).toContainText('代碼無效');
+    await nikki.page.reload();await expect(nikki.page.locator('#mast')).toContainText('姵吟');
+    await page.reload();await expect(page.locator('#mast')).toContainText('小綠');
+  }finally{await second.close();await nikki.context.close();}
+});

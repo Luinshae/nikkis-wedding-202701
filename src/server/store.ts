@@ -35,7 +35,7 @@ export class Store {
     if(!result.skipVersion)for(const key of requiredVersions(c))assert(c.expected[key]!==undefined&&c.expected[key]===(original.versions[key]||0),409,'資料已被其他人更新。請檢查最新狀態後再提交。','CONFLICT');
     if(c.type==='people.update'){
       const updated=s.people.find(x=>x.name===c.target)!;
-      if(updated.disabled){this.db.prepare('DELETE FROM sessions WHERE person=?').run(c.target);this.db.prepare('UPDATE invites SET revoked=1 WHERE person=?').run(c.target);}
+      if(updated.disabled){this.db.prepare('DELETE FROM personal_codes WHERE person=?').run(c.target);this.db.prepare('DELETE FROM sessions WHERE person=?').run(c.target);this.db.prepare('UPDATE invites SET revoked=1 WHERE person=?').run(c.target);}
     }
     this.save(s);this.commandEffect?.(original,s,c,name);this.db.prepare('INSERT INTO command_receipts(actor,command_id,digest,revision,created_at) VALUES(?,?,?,?,?)').run(name,c.id,digest,s.revision,Date.now());
     for(const entry of s.logs.filter(l=>!original.logs.some(o=>o.id===l.id)))this.db.prepare('INSERT INTO audit(id,actor,type,target,at,payload) VALUES(?,?,?,?,?,?)').run(entry.id,entry.who,entry.type,entry.target||'',entry.at,JSON.stringify(entry));
@@ -53,9 +53,9 @@ export class Store {
     const {googleSub,email,...me}=p;
     return {state:s,person:me,data:{activities:seed.activities,tasks:seed.tasks,resources:seed.resources.map(r=>({...r,...s.resourceEdits[r.id]}))},clock:nowMinute(s,this.mode),serverTime:new Date().toISOString(),mode:this.mode};
   }
-  session(person:string,source='google'){
+  session(person:string,source='google',remember=false){
     const s=this.read();this.actor(s,person);
-    const value=token(),csrf=token(),expires=Date.now()+Math.min(72,Math.max(1,Number(process.env.SESSION_HOURS)||12))*3600000;
+    const value=token(),csrf=token(),expires=Date.now()+(remember&&this.mode==="training"?720:Math.min(72,Math.max(1,Number(process.env.SESSION_HOURS)||12)))*3600000;
     this.db.prepare('INSERT INTO sessions(hash,person,csrf,expires,source) VALUES(?,?,?,?,?)').run(hash(value),person,csrf,expires,source);
     return {value,csrf,expires};
   }
@@ -73,9 +73,9 @@ export class Store {
   });}
   revokeInternal(person:string){const ids=this.db.prepare('SELECT id FROM invites WHERE person=?').all(person);for(const row of ids)this.db.prepare('DELETE FROM sessions WHERE source=?').run('invite:'+row.id);this.db.prepare('UPDATE invites SET revoked=1 WHERE person=?').run(person);}
   revoke(person:string,by:string){return this.transaction(()=>{const s=this.read();assert(this.actor(s,by).admin,403,'無權撤銷邀請。');this.revokeInternal(person);this.audit(s,by,'撤銷邀請與該邀請登入狀態：'+person,'invite.revoke',person);this.save(s);});}
-  redeem(value:string){return this.transaction(()=>{
+  redeem(value:string,remember=false){return this.transaction(()=>{
     const row=this.db.prepare('SELECT id,person FROM invites WHERE hash=? AND expires>? AND revoked=0 AND used=0').get(hash(value),Date.now());assert(row,401,'邀請無效、已使用、已到期或已撤銷。','INVITE');
-    const person=String(row.person);this.actor(this.read(),person);this.db.prepare('UPDATE invites SET used=1 WHERE id=?').run(String(row.id));return this.session(person,'invite:'+row.id);
+    const person=String(row.person);this.actor(this.read(),person);this.db.prepare('UPDATE invites SET used=1 WHERE id=?').run(String(row.id));return this.session(person,'invite:'+row.id,remember);
   });}
   inviteList(){return this.db.prepare('SELECT id,person,expires,revoked,used,created_at FROM invites ORDER BY created_at DESC').all();}
 }

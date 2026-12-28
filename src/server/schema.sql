@@ -23,3 +23,6 @@ CREATE TABLE IF NOT EXISTS audit (
  at TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload))
 );
 PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS personal_codes (
+ person TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL
+);
