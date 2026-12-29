@@ -19,6 +19,16 @@ export const digest = (value: string): string =>
 export const uuid = (): string => Utilities.getUuid();
 export const token = (): string => (uuid() + uuid()).replace(/-/g, "");
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+// 讀到 V14 留下的資料時補上新欄位。姓名用字統一為「資頤」，邀請與登入紀錄一併對應；
+// 名單補上後來加入的人。已存在的人員、權限和紀錄都不更動。
+export function migrate(raw: string): Envelope {
+  const env = JSON.parse(raw.replace(/姿頤/g, "資頤")) as Envelope, s = env.state;
+  s.unitDone ??= {};
+  s.tableNames ??= {};
+  for (const p of seed.people)
+    if (!s.people.some((x) => x.name === p.name)) s.people.push(clone(p));
+  return env;
+}
 export interface Envelope {
   schema: 1;
   appId: string;
@@ -143,7 +153,7 @@ export class GasStore {
       raw = DriveApp.getFileById(pointer).getBlob().getDataAsString("UTF-8");
       cacheSnapshot(pointer, raw!);
     }
-    this.env = JSON.parse(raw!);
+    this.env = migrate(raw!);
     assert(this.env.schema === 1, 500, "資料版本不相容。");
     for (const login of this.logins) this.applyLogin(login);
   }
@@ -219,9 +229,7 @@ export class GasStore {
   snapshot(name: string) {
     const s = this.read(),
       p = this.actor(name);
-    s.extra = s.extra.filter(
-      (t) => p.admin || t.createdBy === name || t.assignees.includes(name),
-    );
+    // 臨時交辦會廣播給所有人並顯示完成狀況，所以每個人都收得到內容。
     s.issues = s.issues.filter(
       (x) =>
         p.admin ||

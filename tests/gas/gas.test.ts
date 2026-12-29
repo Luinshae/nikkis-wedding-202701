@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { runtime } from "./runtime.mjs";
+import { seed } from "../../src/gas/seed.js";
 function fixture() {
   const dir = mkdtempSync(resolve("test-results/gas-")),
     rt = runtime(dir);
@@ -67,7 +68,6 @@ test("GAS anonymous entry reveals no people/data; all privileged RPC routes auth
       "/api/bootstrap",
       "/api/invites",
       "/api/export",
-      "/api/offline-shell",
       "/api/commands",
       "/api/files/meta",
     ])
@@ -162,7 +162,7 @@ test("GAS login burst writes no Drive snapshots; durable claims survive restart 
       assert.equal(f.rt.call({path:'/api/auth/invite',method:'POST',body:{code:invites[i].value,credential:credentials[i]}}).ok,true);
     }
     assert.equal(Object.keys(f.rt.disk.files).length,files);
-    assert.equal(f.rt.head().state.revision,before+8);
+    assert.equal(f.rt.head().state.revision,before+people.length);
     assert.ok(Buffer.byteLength(f.rt.properties.getProperty('FAMILY_HEAD'))<=8000);
     const restarted = runtime(f.rt.directory);
     for(let i=0;i<invites.length;i++)
@@ -241,6 +241,9 @@ test("GAS public shell avoids business initialization and contains no private se
     assert.ok(html.includes('"configured":false'));
     assert.ok(!html.includes('"sessions":'));
     assert.ok(!html.includes('"invites":'));
+    // 流程內容與賓客只在登入後由伺服器提供
+    for(const a of seed.activities)if(a.description.length>12)assert.ok(!html.includes(a.description),a.id);
+    assert.ok(!html.includes('"guests":[{'));
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 test("GAS failed snapshot commit preserves prior data and retry writes one command", () => {
@@ -429,7 +432,7 @@ test("GAS deploy artifact uses owner execution with private implementation helpe
   assert.match(code, /function setupFamilyEvent_\(/);
   assert.match(code, /function createOwnerInvite_\(/);
   assert.equal(/\brequire\(|node:crypto|node:fs|node:sqlite/.test(code), false);
-  const client = readFileSync("gas-dist/Client.html", "utf8");
+  const client = readFileSync("gas-dist/Index.html", "utf8");
   assert.equal(client.includes("navigator.serviceWorker.register"), false);
   assert.match(client, /google\.script\.run/);
 });
@@ -480,12 +483,12 @@ test("GAS production notices preserve legacy data, enforce audience and keep tra
 });
 
 test('V12 production-mode role matrix with a populated guest list and real command checks',()=>{
- for(const name of ['姵吟','啓瑋','小綠','靖翔','婕儀','姿頤','黃囍','KOKO','曉萍']){
+ for(const name of ['姵吟','啓瑋','小綠','靖翔','婕儀','資頤','黃囍','KOKO','曉萍']){
   const f=fixture();
   try{
    const admin=['姵吟','啓瑋','小綠'].includes(name);
-   const canSee=!['黃囍','KOKO'].includes(name);
-   const canCheck=admin||['婕儀','姿頤'].includes(name);
+   const canSee=true; // 主辦人決定所有工作人員都看得到賓客
+   const canCheck=admin||['婕儀','資頤'].includes(name);
    const token=name==='小綠'?f.token:randomUUID().replaceAll('-','').repeat(2);
    if(token!==f.token){
     const code=f.api('/api/invites',{name}).result.value;
@@ -519,6 +522,26 @@ test('V12 conflicting edits cannot overwrite another operator and retries return
  }finally{f.close()}
 });
 
+test('upgrading a V14 workspace keeps its people, logins and progress, and adds what is missing',()=>{
+ const f=fixture();
+ try{
+  const inv=f.api('/api/invites',{name:'資頤'}).result,credential='d'.repeat(64);
+  assert.ok(f.rt.call({path:'/api/auth/invite',method:'POST',body:{code:inv.value,credential}}).ok);
+  const personal=f.api('/api/access',{name:'資頤',action:'rotate'}).result.code;
+  const env=f.rt.head();
+  env.state.people=env.state.people.filter((p:any)=>!['承偉','Hu'].includes(p.name));
+  env.state.people.find((p:any)=>p.name==='KOKO').role='改過的職稱';
+  delete env.state.unitDone;delete env.state.tableNames;
+  env.state.taskState['P06-C01']='done';
+  env.state.guests=[{id:'old',name:'舊賓客',session:'午宴',table:3,count:2,arrived:true,at:'11:00',by:'姿頤'}];
+  f.rt.replace(JSON.parse(JSON.stringify(env).replaceAll('資頤','姿頤')));f.rt.clearCache();
+  const r=f.api('/api/bootstrap',undefined,credential);assert.ok(r.ok,r.error);
+  const s=r.result.snapshot.state;
+  assert.equal(r.result.session.person,'資頤');assert.equal(f.api('/api/auth/personal',{code:personal,credential:'e'.repeat(64),remember:true},'').result.bootstrap.session.person,'資頤');assert.equal(s.people.length,11);assert.equal(s.people.find((p:any)=>p.name==='KOKO').role,'改過的職稱');
+  assert.equal(s.taskState['P06-C01'],'done');assert.equal(s.guests[0].arrived,true);assert.equal(s.guests[0].by,'資頤');assert.deepEqual(s.unitDone,{});
+  const done=f.api('/api/commands',{...command(f,'unit.set','L07-R01@資頤',{done:true}),expected:{'task:L07-R01@資頤':0}},credential);assert.ok(done.ok,done.error);assert.equal(f.rt.head().state.unitDone['L07-R01@資頤'].actor,'資頤');
+ }finally{f.close()}
+});
 test("personal codes isolate identities and preserve existing invite sessions",()=>{
   const f=fixture();
   try{

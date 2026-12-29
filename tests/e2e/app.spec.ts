@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Browser } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-const roles=['姵吟','啓瑋','小綠','靖翔','婕儀','姿頤','黃囍','KOKO','曉萍'];
+const roles=['姵吟','啓瑋','小綠','靖翔','婕儀','資頤','黃囍','KOKO','曉萍'];
 async function login(page:Page,name='小綠') {await page.goto('/');await page.locator(`[data-action="traininglogin:${name}"]`).click();await expect(page.locator('#mast')).toContainText(name);await expect(page.locator('#connection')).toContainText('已同步');}
 async function nav(page:Page,name:string){await page.locator(`#mobile [data-action="page:${name}"]`).click();await expect(page.locator('#main')).toHaveAttribute('data-view',name);}
 async function action(page:Page,name:string){await page.locator(`[data-action="${name}"]`).filter({visible:true}).first().click();}
@@ -12,7 +12,7 @@ test('all 9 roles: permitted navigation, original task views, resources and iden
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await login(page);
   for(const name of roles){
     await page.locator('#persona').selectOption(name);await expect(page.locator('#mast')).toContainText(name);
-    const admin=['姵吟','啓瑋','小綠'].includes(name),guest=admin||['靖翔','婕儀','姿頤','曉萍'].includes(name);
+    const admin=['姵吟','啓瑋','小綠'].includes(name),guest=admin||['靖翔','婕儀','資頤','曉萍'].includes(name);
     await expect(page.locator('#mobile [data-action="page:manage"]')).toHaveCount(admin?1:0);await expect(page.locator('#mobile [data-action="page:guests"]')).toHaveCount(guest?1:0);
     await nav(page,'rundown');await expect(page.getByRole('heading',{name:'動態流程'})).toBeVisible();
     await nav(page,'work');await expect(page.getByRole('heading',{name:'現在要做'})).toBeVisible();await action(page,'workfilter:all');await expect(page.getByRole('button',{name:'未完成確認',exact:true})).toBeVisible();
@@ -88,7 +88,7 @@ test('offline: queue without fake success, reload cache, reconnect and sync once
 });
 
 test('two receptionists check in the same guest concurrently; count changes only once',async({browser})=>{
-  const a=await newUser(browser,'婕儀'),b=await newUser(browser,'姿頤');try{
+  const a=await newUser(browser,'婕儀'),b=await newUser(browser,'資頤');try{
     for(const x of [a,b]){await nav(x.page,'guests');await action(x.page,'session:晚宴');}
     await Promise.all([action(a.page,'guestcheck:demo-1-10'),action(b.page,'guestcheck:demo-1-10')]);
     for(const x of [a,b])await expect(x.page.locator('.guestrow').filter({hasText:'郭小姐'})).toContainText('已到場');

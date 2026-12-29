@@ -1,6 +1,6 @@
 {
   "name": "family-event-operations",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,7 +17,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm test && npm run build",
-    "build:gas": "npm run build && node scripts/build-gas.mjs",
+    "build:gas": "node scripts/build-gas.mjs",
     "test:gas": "STORE_PLATFORM=gas node --import tsx --test tests/domain.test.ts tests/gas/*.test.ts",
     "preview:gas": "node --import tsx scripts/gas-preview.mjs",
     "typecheck:gas": "tsc -p tsconfig.gas.json",
@@ -28,7 +28,7 @@
     "pretest": "node -e \"require('node:fs').mkdirSync('test-results',{recursive:true})\"",
     "pretest:gas": "node -e \"require('node:fs').mkdirSync('test-results',{recursive:true})\"",
     "rehearse": "npm run build:push && node --import tsx scripts/live-preview.mjs",
-    "qa:layout": "CHECK_UNDATED=1 node scripts/qa-gas-layout.mjs"
+    "build:demo": "node scripts/build-ui.mjs demo tests/fixtures/demo-guests.json .local/demo.html"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

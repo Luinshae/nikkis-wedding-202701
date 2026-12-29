@@ -9,7 +9,7 @@ import {
   digest,
   uuid,
   clone,
-  type Envelope,
+  migrate,
 } from "./store.js";
 import { seed } from "./seed.js";
 
@@ -216,10 +216,6 @@ export function rpc(input: unknown) {
       }
       if (path === "/api/offline-rundown" && method === "GET")
         return store.snapshot(name);
-      if (path === "/api/offline-shell" && method === "GET")
-        return {
-          html: HtmlService.createHtmlOutputFromFile("Offline").getContent(),
-        };
       if (path === "/api/uploads/begin" && method === "POST") {
         admin();
         const d = z
@@ -495,9 +491,9 @@ export function restore() {
     assert(id, 422, "請在指令碼屬性設定 FAMILY_RESTORE_FOLDER。");
     const it = DriveApp.getFolderById(id).getFilesByName("backup.json");
     assert(it.hasNext(), 404, "找不到備份。");
-    const env = JSON.parse(
+    const env = migrate(
         it.next().getBlob().getDataAsString("UTF-8"),
-      ) as Envelope,
+      ),
       store = new GasStore();
     assert(
       env.schema === 1 &&

@@ -15,7 +15,7 @@ export function initialState(mode: string): State {
     actualEnds: {},
     taskState: {},
     taskNotes: {},
-    overrides: {},
+    overrides: {},unitDone:{},tableNames:{},
     extra: [],
     guests: [],
     issues: [],
@@ -81,7 +81,7 @@ export function initialState(mode: string): State {
           count: 1,
           arrived: j === 0 && i < 7,
           at: j === 0 && i < 7 ? `11:${String(2 + i).padStart(2, "0")}` : "",
-          by: j === 0 && i < 7 ? "姿頤（演練）" : "",
+          by: j === 0 && i < 7 ? "資頤（演練）" : "",
         }),
       );
     state.tables = Array.from({ length: 4 }, (_, i) => ({

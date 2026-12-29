@@ -1,11 +1,13 @@
 import { AppError, type Activity, type Person, type State, type Task, type Seed } from './model.js';
-export const canReadGuests=(p:Person)=>!!(p.admin||p.guestRead);
+// 主辦人決定：所有工作人員都能看賓客座位，方便幫忙聯絡自己的親友。guestRead 現在代表「可以幫賓客換桌」。
+export const canReadGuests=(_p:Person)=>true;
+export const canMoveGuests=(p:Person)=>!!(p.admin||p.guestRead);
 export const canWriteGuests=(p:Person)=>!!(p.admin||p.checkin);
 export const canTask=(s:State,p:Person,t:Task)=>!!p.admin||(s.overrides[t.id]||t.reporter)===p.name;
 export const resolved=(s:State,t:Task)=>['done','fallback'].includes(s.taskState[t.id]);
 export const fstart=(s:State,a:Activity)=>s.actualStarts[a.id]??(a.start+(s.offsets[a.id]||0));
 export const fend=(s:State,a:Activity)=>s.actualEnds[a.id]??(a.end+(s.offsets[a.id]||0)+(s.endOffsets[a.id]||0));
-export const fmt=(v:number)=>`${String(Math.floor(v/60)).padStart(2,'0')}:${String(v%60).padStart(2,'0')}`;
+export const fmt=(v:number)=>{const m=((v%1440)+1440)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
 export function nowMinute(s:State,mode:string,at:Date=new Date()):number {
   if(mode==='training')return s.trainingClock;
   const parts=Object.fromEntries(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(at).map(p=>[p.type,p.value]));

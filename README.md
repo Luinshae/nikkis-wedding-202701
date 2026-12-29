@@ -1,36 +1,32 @@
 # Nikki 家宴工作台
 
-[多裝置登入與驗收步驟](docs/DEVICE_LOGIN.md) 適用 GAS 個人代碼與本機演練。Google 帳號綁定只在 Node 測試流程提供，GAS 仍免 Google 授權。
+王周府・家宴的活動當天工作台。V15 的 Google Apps Script 後台，加上活動主人 Nikki 核可的新版畫面。
 
-給 Nikki 和接手開發的 AI。這份專案以已上線的 GAS V15 為基礎，附上可在本機操作的九人演練環境。保留原本九人姓名、家宴名稱、角色及分工，沒有原活動的資料庫、邀請、部署識別碼或 Google 憑證。
-
-**先讀 [HANDOFF.md](HANDOFF.md)**，再看 [AI 開發指引](AGENTS.md)、[建立自己的 GAS](docs/GAS_SETUP.md) 和 [驗收紀錄](docs/QA.md)。
+**先讀 [HANDOFF.md](HANDOFF.md)**，再看 [與 V15 的差異和原因](docs/CHANGES_FROM_V15.md)、[AI 開發指引](AGENTS.md)、[GAS 部署與更新](docs/GAS_SETUP.md)、[多裝置登入](docs/DEVICE_LOGIN.md)。
 
 ## 在自己的電腦開啟
 
 使用 Node.js 24.13 以上及 npm。以下指令適用 macOS、Linux 或 WSL。請將專案放在一般目錄，避免放在以點開頭的隱藏目錄，Express 可能拒絕供應檔案。
 
 ```sh
-git clone https://github.com/Luinshae/nikkis-wedding-202701.git
-cd nikkis-wedding-202701
 npm ci
-npm run rehearse
+npm run build:demo      # 新版畫面：用瀏覽器開 .local/demo.html
+npm run preview:gas     # 模擬正式站（先執行 npm run build:gas），步驟見 GAS_SETUP
+npm run rehearse        # V15 的 Node 演練站，畫面仍是舊版
 ```
 
-開啟 [本機演練站](http://127.0.0.1:4317/)，先選「小綠」查看管理功能，再選「靖翔」和「黃囍」比較角色。每次啟動建立獨立演練資料，不需要 Google 帳號。以 Ctrl+C 結束。請勿將演練站公開，演練身分可自由切換。
+需要 Node.js 24.13 以上。以上都只用虛構賓客，不需要 Google 帳號。請勿將演練站公開。
 
 ## 目前能做什麼
 
 | 頁面 | 功能 |
 |---|---|
-| 現場與流程 | 35 段活動、倒數、延遲、暫停、必要交接與手動開始 |
-| 工作 | 78 個工作範本、臨時指派、異常處理及 33 項資源 |
-| 通訊 | 公告期限、指定確認、已讀紀錄、撤下封存及提及成員 |
-| 賓客 | 午晚宴、桌次、批次匯入、搜尋、報到與更正 |
-| 管理 | 邀請與撤銷、角色、活動設定、逐桌遊戲、操作紀錄及備份 |
-
-正式產品的介面使用米白、墨綠、金色、時間軸和底部圖示。手機推播仍在隔離驗收。GitHub 儲存庫只交付程式，網頁服務與私人活動資料由部署者自行建立。
+| 現在 | 目前環節、進度、下一段倒數、現在要做的事與打勾；管理者可調整時間、暫停、結束、臨時交辦 |
+| 流程 | 35 段活動時間軸，依時段切換 |
+| 廣播 | 所有人都能發、都能看，本人或管理者可撤下 |
+| 賓客 | 午宴與晚宴座位圖、搜尋、報到、喜餅、換桌 |
+| 頭像選單 | 登入代碼與裝置；管理者另有逐桌遊戲、操作紀錄、事前設定 |
 
 ## 交給 AI 的第一句話
 
-> 請先讀 AGENTS.md、HANDOFF.md 和 docs/GAS_SETUP.md。在本機使用示範資料啟動演練，驗證三種角色，列出需要我決定的活動設定。我確認之前不要部署、傳送通知或取用任何真實人員資料。
+> 請先讀 AGENTS.md、HANDOFF.md 和 docs/CHANGES_FROM_V15.md，在本機跑完驗收指令，再告訴我哪些待辦需要我決定。我同意之前，不要部署、推送、核發登入或還原資料。

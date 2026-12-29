@@ -13,9 +13,12 @@ export interface Message {
   confirmMode?: 'all'|'selected'|'none';
   period?: 'general'|'activity'|'important';
   untilActivity?: string;
+  actor?: string;
   withdrawn?: {by:string; at:string; time:string; reason:'manual'|'activity'};
-  id: string; by: string; text: string; time: string; at: string; type: 'chat'|'notice'|'system'; mentions: string[]; audience?: string[]; targets?: string[]; acks?: string[]; ackTimes?: Record<string,string>; demo?: boolean; taskId?: string; issueId?: string }
-export interface Guest { id: string; name: string; session: '午宴'|'晚宴'; table: number; arrived: boolean; count: number; at: string; by: string }
+  id: string; by: string; text: string; time: string; at: string; type: 'chat'|'notice'|'system'|'cast'; mentions: string[]; audience?: string[]; targets?: string[]; acks?: string[]; ackTimes?: Record<string,string>; demo?: boolean; taskId?: string; issueId?: string }
+// 賓客：group 分組、host 誰的客人、seat 座位代號（見 shared/seats.ts）、cake 喜餅份數（null＝名單未註明）、rsvp 有值＝名單標示不出席或未定。
+// table／count 是 V14 的舊欄位，只為了讀得懂舊資料。
+export interface Guest { id: string; name: string; session: '午宴'|'晚宴'; group?: string; host?: string; seat?: string; cake?: number|null; rsvp?: string; arrived: boolean; at: string; by: string; table?: number; count?: number }
 export interface GameTable { n: number; ready: boolean; done: boolean; rule?: string; items?: string; method?: string; fallback?: string; startedAt?: string; finishedAt?: string; elapsed?: number }
 export interface Audit { id: string; who: string; text: string; time: string; at: string; type: string; target?: string }
 export interface Settings { eventDate: string; timezone: 'Asia/Taipei'; venue: string; gameRules: string; gameMinutes: number; confirmed: boolean }
@@ -23,6 +26,7 @@ export interface State {
   revision: number; versions: Record<string,number>; current: string; started: boolean; completed: string[]; hold: boolean;
   offsets: Record<string,number>; endOffsets: Record<string,number>; actualStarts: Record<string,number>; actualEnds: Record<string,number>;
   taskState: Record<string,'pending'|'done'|'fallback'|'issue'>; taskNotes: Record<string,Note[]>; overrides: Record<string,string>;
+  unitDone: Record<string,Result>; tableNames: Record<string,Record<string,string>>;
   extra: ExtraTask[]; guests: Guest[]; issues: Issue[]; messages: Message[]; tables: GameTable[];
   seen: Record<string,string[]>; noticeRead: Record<string,string[]>; logs: Audit[]; people: Person[];
   resourceEdits: Record<string,Partial<Resource>>; settings: Settings; trainingClock: number;

@@ -1,0 +1,80 @@
+/* ---------- 廣播：所有人都能發、所有人都看得到 ---------- */
+// 有指定對象的訊息（換人負責、異常分派）只提醒相關人員，不放進廣播。「看過了」只記在這支手機。
+let seenIds=new Set();
+function casts(){return state.messages.filter(m=>(m.type==="cast"||m.type==="notice")&&!m.withdrawn)}
+const castBy=m=>m.actor||m.by;
+function unseen(m){return castBy(m)!==person.name&&!seenIds.has(m.id)}
+function unreadCasts(){return casts().filter(unseen)}
+function myAlerts(){return state.messages.filter(m=>m.audience&&!m.taskId&&m.type==="system"&&(m.mentions||[]).includes(person.name)&&unseen(m))}
+function markSeen(list){const n=seenIds.size;list.forEach(m=>seenIds.add(m.id));if(seenIds.size!==n)localPut("seen:"+person.name,[...seenIds].slice(-800))}
+const dayOf=at=>at?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei"}).format(new Date(at)):"";
+const castWhen=m=>(m.at&&dayOf(m.at)!==dayOf(Date.now()+net.offset)?dayOf(m.at).slice(5).replace("-","/")+" ":"")+m.time;
+// 發的人和管理者可以撤下
+const castFoot=m=>'<div class="cast-foot"><small>'+esc(castBy(m))+' · '+esc(castWhen(m))+(m.pending?' · 等待送出':'')+'</small>'+((person.admin||castBy(m)===person.name)&&!m.pending?btn("撤下","uncast:"+m.id,"ghost slim",'aria-label="撤下這則廣播"'):"")+'</div>';
+// 交辦類的廣播會顯示目前完成狀況
+function castStatus(m){const t=m.taskId&&state.extra.find(x=>x.id===m.taskId);return t?'<div class="cast-status '+(extraDone(t)?"ok":"")+'">'+(extraDone(t)?"已完成":t.completionMode==="individual"?"完成 "+t.assignees.filter(n=>t.responses?.[n]).length+"／"+t.assignees.length+" 人":"還沒完成")+'</div>':""}
+function broadcast(){const list=casts().reverse(),[m,...old]=list;return (m?'<section class="cast" aria-label="最新廣播">'+castFoot(m)+'<p>'+esc(m.text)+'</p>'+castStatus(m)+'</section>':'<div class="empty">還沒有廣播</div>')+(old.length?panel("先前的廣播",old.map(m=>'<div class="cast-old">'+castFoot(m)+'<p>'+esc(m.text)+'</p>'+castStatus(m)+'</div>').join("")):"")}
+function stripUI(){const s=syncStrip();if(s)return s;const c=unreadCasts().at(-1),a=myAlerts();if(c&&page!=="chat")return '<button class="alert-strip" data-action="page:chat">'+ic("cast")+'<span class="grow"><b>'+esc(castBy(c))+'：</b>'+esc(c.text)+'</span><span>看廣播</span></button>';if(a.length&&page!=="home")return '<button class="alert-strip" data-action="page:home">'+ic("alert")+'<span class="grow">'+esc(a.at(-1).text)+'</span><span>查看</span></button>';return ""}
+
+/* ---------- 共用小元件 ---------- */
+const rowlink=(title,sub,action,o={})=>'<button class="rowlink '+(o.cls||"")+'" data-action="'+esc(action)+'">'+(o.time?'<span class="t">'+o.time+'</span>':"")+'<span class="grow"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</span>'+ic("arrow")+'</button>';
+// 頭像上的字
+const FACE={"姵吟":"姵","啓瑋":"啓","小綠":"綠","靖翔":"靖","婕儀":"婕","資頤":"頤","黃囍":"囍","KOKO":"Ko","曉萍":"曉","承偉":"偉","Hu":"Hu"};
+const face=n=>'<span class="avatar" aria-hidden="true">'+esc(FACE[n]||FACE[n.split("、")[0]]||[...n][0])+'</span>';
+// 某段活動裡「我」要做的事（管理者看全部，不另外標）
+function myUnits(id){return aTasks(id).flatMap(units).filter(mineUnit)}
+const myTitles=id=>person.admin?"":[...new Set(myUnits(id).map(u=>u.title))].join("、");
+const panel=(title,body,tone="plain",who="")=>'<section class="panel '+tone+'">'+(who?face(who):"")+'<h2>'+esc(title)+'</h2>'+body+'</section>';
+const PHASE_TONE={"上午準備":"tone-blue","午宴":"tone-gold","下午換場":"tone-blue","晚宴":"tone-plum","撤場":""};
+const fold=(key,title,n,body,tone="",open=false)=>'<details class="fold '+tone+'" data-stage-key="'+esc(key)+'" '+(open?"open":"")+'><summary>'+esc(title)+(n===""?"":"（"+n+"）")+'</summary>'+body+'</details>';
+
+/* ---------- 流程：分頁籤選時段，預設停在目前時段 ---------- */
+let phaseTab="";
+function rundown(){
+ const a=state.started?curr():null,ended=x=>state.completed.includes(x.id),phases=[...new Set(D.activities.map(x=>x.phase))],tab=phaseTab||(a&&!ended(a)?a:next()||a||D.activities[0]).phase;
+ const list=D.activities.filter(x=>tab==="全部"||x.phase===tab),todo=list.filter(x=>!ended(x)),past=list.filter(ended);
+ const item=x=>{const on=running(x.id)&&!ended(x),over=on&&!state.hold?clock-fend(x):0,mine=myTitles(x.id),moved=fstart(x)!==x.start&&!ended(x)&&!on;return '<button class="tl'+(on?" now":"")+(ended(x)?" done":"")+(mine?" mine":"")+'" data-action="activity:'+x.id+'"><span class="tl-top"><span class="tl-time">'+fmt(fstart(x))+'–'+fmt(fend(x))+'</span>'+(over>0?chip("已超時 "+over+" 分鐘","bad"):on?chip(state.hold?"暫停中":"現在",state.hold?"warn":""):"")+ic("arrow")+'</span><b>'+esc(x.name)+'</b>'+(mine?'<small class="tl-mine">你：'+esc(mine)+'</small>':"")+(moved?'<small>原定 '+fmt(x.start)+'</small>':"")+'</button>'};
+ const group=l=>{let last="";return l.map(x=>{const h=tab==="全部"&&x.phase!==last?'<div class="phase-label">'+esc(x.phase)+'</div>':"";last=x.phase;return h+item(x)}).join("")};
+ return tabs(["全部",...phases],tab,"phase","選擇時段")+'<div class="swap"><div class="timeline">'+group(todo)+'</div>'+(past.length?fold("past","已結束",past.length,'<div class="timeline">'+group(past)+'</div>',"",!todo.length):"")+'</div>'}
+
+/* ---------- 賓客：搜尋、報到、喜餅 ---------- */
+// 喜餅份數 cake：數字 = 要給幾份；0 = 沒有喜餅；null = 名單沒有註明。只用在午宴。
+function cakeText(g){return g.session!=="午宴"?"":g.cake==null?"喜餅未註明":g.cake?"喜餅 "+g.cake+" 份":"沒有喜餅"}
+// 名單上會來的人才算「應到」；不出席、詢問中、候補的人平常不顯示，但搜尋得到，臨時出現也能報到。
+function expected(g){return !g.rsvp||g.arrived}
+function guestMatch(g){const q=guestQuery.trim().toLowerCase();return !q||[g.name,g.group||"",seatFull(g.seat,g.session)].some(x=>x.toLowerCase().includes(q))}
+
+// 場地配置在 shared/seats.ts；桌名跟著賓客名單一起匯入。
+function seatName(id,session){return state.tableNames[session]?.[id]||seatPos(id)}
+function seatFull(id,session){return id?(state.tableNames[session]?.[id]?seatName(id,session)+"（"+seatPos(id)+"）":seatPos(id)):""}
+// 位子不夠時的現場說法：可加椅子，也可分坐到空桌
+function overBy(id,session){return seated(id,session).length+(COUPLE_SEAT[session]===id?2:0)-(SEATS.find(s=>s[0]===id)?.[1]||0)}
+function overNote(id,session){const n=id?overBy(id,session):0;if(n<=0)return "";const free=SEATS.filter(([x])=>!seated(x,session).length&&COUPLE_SEAT[session]!==x).map(([x])=>seatPos(x));return '<div class="note ask"><b>問一下：想一起坐，還是分開坐？</b>這桌多 '+n+' 人。一起坐就加椅子'+(free.length?"；分開坐可以到空桌（"+free.join("、")+"）":"")+'。</div>'}
+function seated(id,session=guestSession){return state.guests.filter(g=>g.session===session&&g.seat===id&&expected(g))}
+const floorExtras='<div class="fx" style="grid-area:st">樓梯</div><div class="fx" style="grid-area:zw">抓周佈置區</div><div class="fx" style="grid-area:s1">投影幕 1</div>';
+// 完整圖：每桌直接列出名字
+function floorMap(){return '<div class="floor">'+SEATS.map(([id])=>{const l=seated(id),yes=l.filter(g=>g.arrived).length;return '<button class="tb '+(l.length&&yes===l.length?"all":l.length?"":"free")+'" style="grid-area:'+id+'" data-action="seat:'+id+'"><span class="tb-h"><b>'+esc(seatName(id,guestSession))+'</b><span>'+esc(seatPos(id))+'</span><span>'+(l.length?yes+'／'+l.length:"")+'</span></span><span class="tb-n">'+(COUPLE_SEAT[guestSession]===id?'<i class="vip">姵吟</i><i class="vip">啓瑋</i>':"")+(l.length?l.map(g=>'<i class="'+(g.arrived?"in":"")+'">'+esc(g.name)+'</i>').join(""):'<span class="muted">備用，可加人</span>')+'</span></button>'}).join("")+floorExtras+'</div>'}
+// 小圖：只標出要去哪一桌；pick 有值時每桌可點
+function miniMap(ids,session,pick=""){return '<div class="floor mini" role="'+(pick?"group":"img")+'" aria-label="座位位置：'+esc(ids.filter(Boolean).map(x=>seatFull(x,session)).join("、")||"未安排")+'">'+SEATS.map(([id,cap])=>{const on=ids.includes(id),t='<b>'+esc(seatName(id,session))+'</b>'+(pick?'<span>'+(seated(id,session).length+(COUPLE_SEAT[session]===id?2:0))+'／'+cap+' 位</span>':"");return pick?'<button class="tb '+(on?"on":"")+'" style="grid-area:'+id+'" data-action="moveto:'+pick+','+id+'" '+(on?"disabled":"")+'>'+t+'</button>':'<div class="tb '+(on?"on":"")+'" style="grid-area:'+id+'">'+t+'</div>'}).join("")+floorExtras+'</div>'}
+function gameTables(){return SEATS.map(([id],i)=>({ready:false,done:false,...state.tables.find(t=>t.n===i+1),n:i+1,id})).filter(t=>t.done||seated(t.id,"晚宴").length)}
+function guestRow(g,at=true){const c=cakeText(g),s=seatFull(g.seat,g.session);return '<div class="guestrow"><button class="guest-main" data-action="guestask:'+g.id+'"><b>'+esc(g.name)+'</b>'+(at?'<span class="seat">'+esc(s||"未安排座位")+'</span>'+(c?' · ':""):"")+(c?'<span class="'+(g.cake?"cake":"muted")+'">'+c+(g.arrived&&g.cake?"（已給）":"")+'</span>':"")+'<small>'+esc([g.host?g.host+"的客人":"",g.group].filter(Boolean).join(" · "))+'</small>'+(g.rsvp?'<small class="state-bad">名單標示：'+esc(g.rsvp)+'</small>':"")+'</button>'+(g.arrived?chip("已到"):writeGuest()?btn("報到",(g.session==="午宴"||g.rsvp?"guestask:":"guestcheck:")+g.id,g.rsvp?"":"primary"):chip("未到","gray"))+'</div>'}
+function guestList(){
+ const find=!!guestQuery.trim();if(!find)return floorMap();
+ const all=state.guests.filter(g=>g.session===guestSession&&guestMatch(g)).sort((a,b)=>a.arrived-b.arrived||!!a.rsvp-!!b.rsvp),other=state.guests.filter(g=>g.session!==guestSession&&guestMatch(g));
+ const hint=other.length?'<p class="section-title">在'+esc(other[0].session)+'名單</p>'+other.map(g=>'<div class="guestrow"><div class="grow"><b>'+esc(g.name)+'</b>'+esc(seatFull(g.seat,g.session)||"未安排座位")+'</div>'+btn("切到"+g.session,"session:"+g.session)+'</div>').join(""):"";
+ if(!all.length)return '<div class="empty">'+(other.length?"這一場":"")+'找不到「'+esc(guestQuery)+'」</div>'+hint;
+ const ids=[...new Set(all.map(g=>g.seat).filter(Boolean))];
+ return all.map(g=>guestRow(g)).join("")+(ids.length&&ids.length<=3?miniMap(ids,guestSession):"")+hint}
+function guests(){
+ if(!state.guests.length)return '<div class="empty">還沒有賓客名單</div>'+(person.admin?btn("匯入賓客名單","importguests","primary fullwidth"):"");
+ const session=state.guests.filter(g=>g.session===guestSession),all=session.filter(expected),yes=all.filter(g=>g.arrived),sum=l=>l.reduce((n,g)=>n+(g.cake||0),0),absent=session.filter(g=>g.cake&&!expected(g)),loose=all.filter(g=>!g.seat);
+ return tabs(["午宴","晚宴"],guestSession,"session","選擇場次")+'<div class="swap"><div class="guest-search"><input id="guestSearch" type="search" placeholder="搜尋姓名，看坐哪一桌" value="'+esc(guestQuery)+'" autocomplete="off" aria-label="搜尋賓客姓名或桌名"></div><div class="guest-nums"><span>到場 <b>'+yes.length+'／'+all.length+'</b></span>'+(guestSession==="午宴"?'<span>喜餅已給 <b>'+sum(yes)+'／'+sum(all)+'</b></span>':"")+'</div><div id="guestRows">'+guestList()+'</div>'
+  +(loose.length?fold("loose","還沒安排座位",loose.length,loose.map(g=>guestRow(g)).join("")):"")
+  +(absent.length?fold("absent","不出席但有喜餅",absent.length,absent.map(g=>'<div class="lineitem"><div class="grow">'+esc(g.name)+'<br><small>'+esc(g.group||"")+'</small></div><span class="cake">'+g.cake+' 份</span></div>').join("")):"")
+  +'</div>'}
+function seatSheet(id){const l=seated(id),cap=SEATS.find(s=>s[0]===id)?.[1],host=COUPLE_SEAT[guestSession]===id?2:0;modalOpen(seatName(id,guestSession),'<p class="muted">'+esc(seatPos(id))+' · 坐 '+(l.length+host)+' 人'+(host?"（含新人）":"")+'，座位 '+cap+' 個</p>'+overNote(id,guestSession)+(l.length?[...l].sort((a,b)=>a.arrived-b.arrived).map(g=>guestRow(g,false)).join(""):'<div class="empty">備用桌，目前沒有人</div>'))}
+function guestAsk(id){const g=state.guests.find(v=>v.id===id);if(!g)return;const has=g.cake>0,lunch=g.session==="午宴",s=seatName(g.seat,g.session),can=writeGuest()&&!g.arrived;
+ modalOpen(can?"賓客報到":"賓客座位",'<div class="sheet-guest"><div class="name">'+esc(g.name)+'</div><div class="table">'+(s?'<b class="seat">'+esc(s)+'</b><br>'+esc(seatPos(g.seat)):"還沒安排座位")+(g.arrived?" · 已到":"")+'</div>'+(g.rsvp&&!g.arrived?'<div class="note warnbox" style="margin-top:12px">名單標示「'+esc(g.rsvp)+'」，請確認座位</div>':"")+(lunch?'<div class="cake-box '+(has?"":"none")+'">'+(has?(g.arrived?"喜餅已給":"給喜餅")+'<b>'+g.cake+' 份</b>':g.cake==null?'<b>喜餅未註明</b>請問姵吟或啓瑋':'<b>沒有喜餅</b>')+'</div>':"")+'</div>'+overNote(g.seat,g.session)+miniMap([g.seat],g.session)+(can?btn(has?"報到，喜餅 "+g.cake+" 份已給":"確認報到","guestcheck:"+id,"primary fullwidth",'style="min-height:58px;margin-top:14px"'):"")+'<div class="links">'+(g.arrived&&writeGuest()?btn("更正報到","guestundo:"+id):"")+(canMove()?btn("換桌","moveguest:"+id):"")+'</div>')}
+function moveSheet(id){const g=state.guests.find(v=>v.id===id);if(g)modalOpen(g.name+" 換到哪一桌？",miniMap([g.seat],g.session,g.id))}
+function redrawGuestRows(){el("guestRows").innerHTML=guestList()}
+function tables(){return card('<div class="row spread"><h3>遊戲進度</h3><span class="num">'+gameTables().filter(t=>t.done).length+'/'+gameTables().length+'</span></div>'+bar(gameTables().filter(t=>t.done).length,gameTables().length)+gameTables().map(t=>'<div class="lineitem"><div class="grow"><strong>'+esc(seatFull(t.id,"晚宴"))+'</strong><div class="muted">'+(t.done?"遊戲完成、獎品已發":t.ready?"道具已備妥":"待備妥")+'</div></div>'+btn(t.ready?"✓ 就緒":"道具就緒","tableready:"+t.n,"slim",!t.done&&(person.admin||person.name==="婕儀")?"":"disabled")+btn(t.done?"✓ 完成":"完成本桌","tablefinish:"+t.n,"primary slim",t.ready&&(person.admin||person.name==="婕儀")?"":"disabled")+'</div>').join(""))}

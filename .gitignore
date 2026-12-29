@@ -25,3 +25,8 @@ tests/**/*-snapshots/
 *storageState*.json
 *invites*.json
 .DS_Store
+
+# 真實賓客資料與內含姓名的示範檔
+*賓客名單*
+*私人資料*
+Family-Event-Demo-*.html

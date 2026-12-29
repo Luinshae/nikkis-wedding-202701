@@ -1,3 +1,14 @@
+# 資料模型：新版增加的欄位
+
+- `State.unitDone`：每個勾的紀錄 `{actor,time,at}`。確認類的鍵是工作 ID；提醒類是「工作 ID@負責人」，例如 `L07-R01@資頤`。確認類同時寫 `taskState`，因為它決定下一段能不能開始。
+- `State.tableNames`：`{午宴:{t8:"桌名"},晚宴:{…}}`。桌的代號與位置在 `src/shared/seats.ts`。
+- `Guest`：新增 `group`、`host`、`seat`、`cake`（`null` 是名單未註明，`0` 是沒有）、`rsvp`（有值＝標示不出席或未定）。`table`、`count` 只為讀舊資料。
+- `Message.type` 新增 `cast`（廣播），`actor` 是實際發送的人。
+- 版本鍵新增 `task:<勾的鍵>`、`cast:<id>`。
+- `GameTable.n` 對應 `SEATS` 的順序，1 起算。
+
+---
+
 > 歷史參考。Node 與 GAS 差異及目前進度見 [HANDOFF](../HANDOFF.md)。
 
 # 資料模型

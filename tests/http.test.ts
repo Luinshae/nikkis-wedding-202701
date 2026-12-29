@@ -16,7 +16,7 @@ test('HTTP: authentication, CSRF, session persistence, privacy, commands, SSE an
     assert.equal((await fetch(base+'/api/state')).status,401);
     const admin=await user('小綠'),staff=await user('黃囍');
     assert.equal((await fetch(base+'/api/commands',{method:'POST',headers:{Cookie:admin.Cookie,'Content-Type':'application/json'},body:'{}'})).status,403);
-    const view=await(await fetch(base+'/api/state',{headers:staff})).json();assert.deepEqual(view.state.guests,[]);
+    const view=await(await fetch(base+'/api/state',{headers:staff})).json();assert.ok(view.state.guests.length>0);assert.deepEqual(view.state.logs,[]);
     assert.equal((await fetch(base+'/api/invites',{headers:staff})).status,403);
     assert.equal((await fetch(base+'/api/commands',{method:'POST',headers:staff,body:JSON.stringify({id:randomUUID(),type:'activity.hold',target:'L07',data:{hold:true},expected:{schedule:0}})})).status,403);
     const controller=new AbortController(),events=await fetch(base+'/api/events',{headers:staff,signal:controller.signal});assert.match(events.headers.get('content-type')!,/^text\/event-stream/);const reader=events.body!.getReader();const first=await reader.read();assert.match(new TextDecoder().decode(first.value),/event: revision/);
