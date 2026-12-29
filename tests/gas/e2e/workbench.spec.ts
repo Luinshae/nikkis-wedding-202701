@@ -9,6 +9,12 @@ async function phone(browser: Browser, name: string): Promise<Phone> {
   await page.goto(r.result.url.replace(/^.*\/exec/, "/exec"));
   const ui = page.frameLocator("iframe");
   await expect(ui.locator(".me")).toContainText(name);
+  if(await ui.locator(".practice-label").count()){
+    await ui.locator(".me").click();
+    await ui.locator('[data-action=rehearse]').click();
+    await ui.locator('[data-action=realclock]').click();
+    await expect(ui.locator(".practice-label")).toHaveCount(0);
+  }
   return { page, ui, errors };
 }
 const tab = (p: Phone, n: string) => p.ui.locator(".mobile-nav button", { hasText: n }).click();
@@ -23,6 +29,7 @@ test("登入、設定、匯入到多人同步的一整套流程", async ({ brows
   // 預覽不需要設定活動日期，不能送出共用操作。
   const commands:string[]=[];
   admin.page.on("request",req=>{if(req.postData()?.includes("/api/commands"))commands.push(req.url())});
+  await a.locator('.me').click();
   await a.locator('[data-action="rehearse"]').click();
   await expect(a.locator("#planOutput")).toContainText("啓瑋梳化");
   await a.locator("#planPerson").selectOption("曉萍");

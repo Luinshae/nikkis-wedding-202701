@@ -9,8 +9,8 @@ function render(){
  if(!state||!person)return;
  tickClock();
  rememberView();
- if(page==="chat")markSeen(casts());if(page==="home")markSeen(myAlerts());
- el("mast").innerHTML=appHeader();el("strip").innerHTML=stripUI();
+ if(!practice&&page==="chat")markSeen(casts());if(!practice&&page==="home")markSeen(myAlerts());
+ el("mast").innerHTML=appHeader();el("strip").innerHTML=(practice?practiceStrip():"")+stripUI();
  const counts={chat:unreadCasts().length,home:myAlerts().length};
  el("mobile").innerHTML=navItems().map(([p,i,n])=>btn(ic(i)+n+(counts[p]?'<span class="nav-count" aria-label="'+counts[p]+' 則未讀">'+counts[p]+'</span>':""),"page:"+p,page===p?"active":"",page===p?'aria-current="page"':"")).join("");
  const logs=()=>'<div class="list">'+(state.logs.slice(0,300).map(l=>'<div class="lineitem"><div class="grow">'+esc(l.text)+'<br><small>'+esc(l.who+" · "+l.time)+'</small></div></div>').join("")||'<div class="empty">尚無操作紀錄</div>')+'</div>';

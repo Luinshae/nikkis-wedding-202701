@@ -500,3 +500,7 @@ details[data-stage-key=absent] .lineitem{border-bottom:0;min-height:44px;padding
 .it-more .row button[data-action^="report:"]{position:relative;isolation:isolate;padding:0 13px;color:#355740;height:44px;box-shadow:none}
 .it-more .row button[data-action^="report:"]::before{content:"";position:absolute;inset:5px 0;border:1px solid #c4d2c1;background:#eaf1e7;border-radius:10px;z-index:-1}
 .it-more .row button[data-action^="report:"]:active::before{background:#d6e3d3}
+.practice-label{display:flex;justify-content:space-between;background:#f6eedf;color:#775326;font-size:13px;padding:6px 18px}
+.clock-tools{display:flex;gap:6px;margin-top:12px}
+.clock-tools button{font-size:14px;padding:0 7px;flex:auto;min-height:44px}
+.clock-info{font-size:13px;line-height:1.5;margin-top:8px;color:var(--muted)}

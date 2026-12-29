@@ -7,8 +7,9 @@ function flowMenu(){
 const units=t=>unitsOf(D,state,t);
 function allUnits(){return allTasks().flatMap(units)}
 function unitWhen(u){const a=act(u.t.activity);
- if(!a||isExtra(u.t))return "now";if(state.completed.includes(a.id))return "carry";
+ if(!a||isExtra(u.t))return "now";if(practice&&!state.started)return "future";if(state.completed.includes(a.id))return "carry";
  if((u.t.id==="L07-R02"||u.t.id==="P02-R01")&&unitTime(u)>clock)return "future";
+ if(practice&&fstart(a)<=clock&&clock<fend(a)&&a.id!==state.current&&fstart(a)<fend(curr()))return "now";
  if(running(a.id)||state.actualStarts[a.id]!=null)return "now";
  if(u.t.when==="開始前"&&(unitTime(u)<=clock||triggerActive(u.t)))return "now";
  if(a.planning==="自行安排"&&fstart(a)<=clock&&clock<fend(a))return "now";
@@ -34,9 +35,9 @@ function unitMore(u){const t=u.t,line=(k,v)=>v?'<p><b>'+k+'</b><span>'+esc(v)+'<
 
 /* ---------- 活動還沒開始 ---------- */
 function beforeCard(controls){
- const day=state.settings.eventDate,n=D.activities[0],left=clock<0?Math.ceil(-clock/1440):0,missing=metrics(n).items.filter(t=>!isResolved(t)).length;
- const head=!day?"還沒設定活動日期":left?"還有 "+left+" 天":"還沒開始";
- const sub=!day?(person.admin?"設定後才能開始流程":"等主辦人設定"):day.replaceAll("-","/")+"　"+fmt(fstart(n))+" "+n.name;
+ const day=practice?"演練":state.settings.eventDate,n=D.activities[0],left=clock<0?Math.ceil(-clock/1440):0,missing=metrics(n).items.filter(t=>!isResolved(t)).length;
+ const head=practice?"等待開始":!day?"還沒設定活動日期":left?"還有 "+left+" 天":"還沒開始";
+ const sub=practice?"原訂 "+fmt(n.start)+" · "+n.name:!day?(person.admin?"設定後才能開始流程":"等主辦人設定"):day.replaceAll("-","/")+"　"+fmt(fstart(n))+" "+n.name;
  const go=!controls||!person.admin?"":!day?'<div class="actions">'+btn("設定活動日期","day","solid")+'</div>':left||clock>=1440?'<div class="actions">'+btn("修改日期","day")+'</div>':'<div class="actions">'+btn("開始「"+esc(n.name)+"」","go","solid",missing?"disabled":"")+'</div>'+(missing?'<div class="row spread" style="margin-top:8px"><span>還差 '+missing+' 項必要確認</span>'+btn("去確認","prep")+'</div>':"");
  return hero("","準備中","",head,'<div class="when"><span>'+esc(sub)+'</span></div>')+(go?'<div class="focus-tools">'+go+'</div>':"")}
 
@@ -70,7 +71,7 @@ function home(){
   for(const p of people)for(const u of rest){const k=u.who.includes(g0)&&u.who.length===1?g0:u.who.join("、");if(u.who[0]===p.name){if(!groups.has(k))groups.set(k,[]);groups.get(k).push(u)}}
   for(const u of rest)if(!people.some(p=>p.name===u.who[0])){const k=u.who.join("、")||"未指定";if(!groups.has(k))groups.set(k,[]);groups.get(k).push(u)}
   const idle=!state.started?[]:people.filter(p=>!p.disabled&&here(D,p.name,state.current)&&!show.some(u=>u.names.includes(p.name))).map(p=>p.name),n=show.filter(u=>!u.done).length;
-  body='<div class="preview-link"><p class="section-title">'+(n?"待辦工作 · "+n+" 件":state.started?"大家現在的事都做完了":"開始後，這裡會列出每個人要做的事")+'</p>'+btn(ic("time")+" 演練預覽","rehearse","ghost slim")+'</div>'+(extra.length?panel("臨時交辦",extra.map(u=>unitRow(u,true,true)).join(""),"tone-gold"):"")+[...groups].filter(([,l])=>l.length).map(([k,l])=>panel(k===g0?k+"（你）":k,l.map(u=>unitRow(u,false,true)).join(""),"who",k)).join("")+(idle.length?'<details class="idle-summary" data-stage-key="idle"><summary>目前無待辦 · '+idle.length+' 人</summary>'+esc(idle.join("、"))+'</details>':"")
+  body='<div class="preview-link"><p class="section-title">'+(n?"待辦工作 · "+n+" 件":state.started?"大家現在的事都做完了":"開始後，這裡會列出每個人要做的事")+'</p>'+'</div>'+(extra.length?panel("臨時交辦",extra.map(u=>unitRow(u,true,true)).join(""),"tone-gold"):"")+[...groups].filter(([,l])=>l.length).map(([k,l])=>panel(k===g0?k+"（你）":k,l.map(u=>unitRow(u,false,true)).join(""),"who",k)).join("")+(idle.length?'<details class="idle-summary" data-stage-key="idle"><summary>目前無待辦 · '+idle.length+' 人</summary>'+esc(idle.join("、"))+'</details>':"")
  }else body=panel("你現在要做",show.map(u=>unitRow(u,false,true)).join("")||'<div class="empty">現在沒有你的工作</div>',"tone-blue")+(next1&&(!state.started||next1.t.activity!==next()?.id)?panel("你的下一件",'<div class="next1"><b>'+fmt(unitTime(next1))+'　'+esc(next1.title)+'</b>'+(act(next1.t.activity)?.name!==next1.title?'<small>'+esc(act(next1.t.activity)?.name||"")+'</small>':"")+'</div>',"tone-green"):"");
  const future=list.filter(u=>u.at==="future"&&!u.done).sort((a,b)=>unitTime(a)-unitTime(b));
  

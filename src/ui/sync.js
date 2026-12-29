@@ -5,11 +5,11 @@
 const net={online:true,offset:0,mode:"production",last:0,failures:[],storageLimited:false};
 const copy=v=>JSON.parse(JSON.stringify(v));
 let base=null,outbox=[],flushing=null,busy=false,retry=null;
-function tickClock(){if(state)clock=nowMinute(state,net.mode,new Date(Date.now()+net.offset))}
+function tickClock(){if(state)clock=practice?readMinute():nowMinute(state,net.mode,new Date(Date.now()+net.offset))}
 function applySnapshot(s){
  if(base&&person?.name===s.person.name&&s.state.revision<base.state.revision)return;
  base=s;net.mode=s.mode;net.offset=Date.parse(s.serverTime)-Date.now();net.last=Date.now();
- Object.assign(seed,s.data);D=seed;person=s.person;rebase();
+ Object.assign(seed,s.data);D=seed;person=s.person;if(!practice)rebase();else if(!person.admin){practice=false;rebase();resetView()}
  localPut("snapshot",{session:net.session,snapshot:s})}
 function rebase(){state=copy(base.state);people=state.people;outbox.forEach(optimistic)}
 // 更正先排隊，收到伺服器確認後才變更到場和喜餅統計。
@@ -20,6 +20,7 @@ function makeCommand(type,target="",data={}){const c={id:crypto.randomUUID(),typ
 const saveOutbox=()=>person&&localPut("outbox:"+person.name,outbox);
 // 可以離線先記的操作
 function tap(type,target="",data={}){
+ if(practice)return practiceApply(type,target,data);
  const e={command:makeCommand(type,target,data),at:new Date(Date.now()+net.offset).toISOString()};
  try{applyCommand(copy(state),person,e.command,net.mode,new Date(e.at),true)}catch(err){toast(err.message,4000);return false}
  outbox.push(e);optimistic(e);saveOutbox();flush();return true}
@@ -40,7 +41,13 @@ function flush(){return flushing||=(async()=>{await null;try{
 function describe(c){const g=state.guests.find(g=>g.id===c.target),x=state.extra.find(t=>t.id===c.target),u=c.type==="unit.set"&&allUnits().find(u=>u.key===c.target);return c.type==="cast.send"?"廣播「"+c.data.text+"」":g?guestLabel(g)+(undoEvent(c)?"的取消報到":"的報到"):x||u?"「"+(x?.name||u.title)+"」":"剛才的操作"}
 // 需要立刻確認結果的操作：等伺服器存好才算數
 async function send(type,target="",data={},{done="已儲存",after=null,keepOpen=false}={}){
- if(busy)return false;setBusy(true);
+ if(busy)return false;
+ if(practice){
+  if(!practiceApply(type,target,data))return false;
+  if(keepOpen)refresh();else{if(modal.open)modal.close();if(after)after();else render()}
+  if(done)toast("本機演練 · "+done);return true
+ }
+ setBusy(true);
  const sig=JSON.stringify([type,target,data]);let c=null;
  try{
   if(outbox.length||flushing){await flush();if(outbox.length)throw new Error("前面還有 "+outbox.length+" 筆沒送出，連上網路後再試一次。")}
@@ -70,16 +77,16 @@ window.addEventListener("online",()=>person&&pull());window.addEventListener("of
 let pressing=false,redrawTimer=null;
 document.addEventListener("pointerdown",()=>{pressing=true},true);
 for(const t of ["pointerup","pointercancel"])document.addEventListener(t,()=>setTimeout(()=>pressing=false,60),true);
-function refreshSoon(){clearTimeout(redrawTimer);redrawTimer=setTimeout(()=>{if(!person)return;if(pressing||moving())return refreshSoon();if(document.activeElement?.id==="guestSearch"){el("strip").innerHTML=stripUI();redrawGuestRows();return}refresh()},80)}
+function refreshSoon(){clearTimeout(redrawTimer);redrawTimer=setTimeout(()=>{if(!person)return;if(pressing||moving())return refreshSoon();if(document.activeElement?.id==="guestSearch"){el("strip").innerHTML=(practice?practiceStrip():"")+stripUI();redrawGuestRows();return}refresh()},80)}
 setInterval(()=>{if(!person||!state||net.demo)return;const old=clock;tickClock();if(clock!==old)refreshSoon()},5000);
 function syncStrip(){
  if(net.failures.length)return '<button class="alert-strip bad" data-action="dismissfail">'+ic("alert")+'<span class="grow">'+esc(net.failures[0])+'</span><span>知道了</span></button>';
  if(!net.online)return '<button class="alert-strip bad" data-action="resync">'+ic("alert")+'<span class="grow">'+(outbox.length?"沒有連上網路，"+outbox.length+" 筆先記在這支手機，不要關掉頁面":"沒有連上網路，畫面可能不是最新")+'</span><span>重試</span></button>';
  return ""}
-function syncText(){return outbox.length?(net.online?"同步中":"等待連線")+" · "+outbox.length+" 筆":net.demo?"示範時間 "+fmt(clock):net.online?"已同步 "+fmt(clock):"沒有連上網路"}
+function syncText(){if(practice)return "本機演練 · 不同步至測試站";return outbox.length?(net.online?"同步中":"等待連線")+" · "+outbox.length+" 筆":net.demo?"示範時間 "+fmt(clock):net.online?"已同步 "+fmt(clock):"沒有連上網路"}
 /* 這支手機上的暫存 */
 const memory=new Map();let dbReady=null;
 function openDB(){return dbReady||=new Promise((ok,no)=>{const r=indexedDB.open(net.storeKey||"family-event",1);r.onupgradeneeded=()=>r.result.createObjectStore("cache");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function localGet(key){if(net.demo)return memory.get(key);try{const d=await openDB();return await new Promise((ok,no)=>{const r=d.transaction("cache").objectStore("cache").get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch{net.storageLimited=true;return memory.get(key)}}
 async function localPut(key,value){memory.set(key,copy(value??null));if(net.demo)return;try{const d=await openDB();await new Promise((ok,no)=>{const tx=d.transaction("cache","readwrite");tx.objectStore("cache").put(copy(value??null),key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}catch{net.storageLimited=true}}
-async function openWorkbench(s){person=null;base=null;outbox=await localGet("outbox:"+s.person.name)||[];seenIds=new Set(await localGet("seen:"+s.person.name)||[]);applySnapshot(s);tickClock();resetView()}
+async function openWorkbench(s){practice=false;practiceSeen=null;person=null;base=null;outbox=await localGet("outbox:"+s.person.name)||[];seenIds=new Set(await localGet("seen:"+s.person.name)||[]);applySnapshot(s);if(V16_CLOCK&&person.admin)setupPractice();tickClock();resetView()}

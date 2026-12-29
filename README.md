@@ -1,6 +1,6 @@
 # Nikki 家宴工作台
 
-**[V16 第 23 版 AI 審閱入口](docs/V16_REVIEW.md)** · 僅獨立測試站，待 Nikki 審閱。正式站仍為 V15。
+**[V16 第 24 版 AI 審閱入口](docs/V16_REVIEW.md)** · 僅獨立測試站，待 Nikki 審閱。正式站仍為 V15。
 
 王周府・家宴的活動當天工作台。V15 的 Google Apps Script 後台，搭配 Nikki 的四頁設計與後續調整。
 

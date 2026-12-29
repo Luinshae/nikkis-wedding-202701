@@ -2,6 +2,7 @@
 const GAS=window.FAMILY_GAS;net.storeKey="family-event-ui2-"+GAS.appKey;
 const loginKey="family-login:"+GAS.appKey;let credential="";
 function api(path,method="GET",body,withSnapshot=false){
+ if(practice&&!["/api/poll","/api/state","/api/auth/logout","/api/bootstrap"].includes(path))return Promise.reject(new Error("請先切回實際時間再操作"));
  if(!navigator.onLine)return Promise.reject(new Error("沒有連上網路。"));
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(new Error("Google 太久沒有回應，還不確定有沒有存到。請再按一次。")),45000),end=f=>v=>{clearTimeout(timer);f(v)};
@@ -22,7 +23,7 @@ async function redeem(code){
  if(!claim){claim=newKey();await localPut(key,claim)}
  const r=await api("/api/auth/invite","POST",{code,credential:claim});await saveLogin(claim);await localPut("snapshot",null);
  try{google.script.history.replace({},{},"")}catch{}return r.bootstrap}
-function showLogin(msg=""){
+function showLogin(msg=""){practice=false;practiceSeen=null;
  person=null;state=null;base=null;if(modal.open)modal.close();el("strip").innerHTML="";el("mobile").innerHTML="";el("mast").innerHTML="";mainHTML="";
  el("main").innerHTML='<div class="page-scroll login"><div class="login-brand"><span class="mark" aria-hidden="true">囍</span><h2>王周府・家宴</h2><p class="muted">姵吟 ＆ 啓瑋</p></div>'+(msg?'<div class="note" role="alert">'+esc(msg)+'</div>':"")+'<form id="inviteForm"><label class="formlabel" for="inviteText">個人連結或個人代碼</label><input id="inviteText" autocomplete="off" autocapitalize="off" spellcheck="false" required><label class="remember"><input id="rememberMe" type="checkbox">這是我自己的手機，用代碼登入時保持 30 天</label><button class="primary fullwidth" type="submit">進入</button></form><p class="muted">第一次請用收到的連結。換手機或瀏覽器時，用你的個人代碼。都沒有的話，請跟小綠拿。</p></div>';
  el("inviteForm").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;b.textContent="開啟中…";try{const v=el("inviteText").value,p=personalCode(v),stay=el("rememberMe").checked;await enter(p?await usePersonal(p,stay):await redeem(inviteCode(v)))}catch(err){showLogin(err.message)}}}

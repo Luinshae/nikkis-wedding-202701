@@ -51,8 +51,9 @@ function rehearse(){
  modalOpen("演練預覽",'<div class="plan-tools"><div><label>查看角色<select id="planPerson">'+options+'</select></label><label>演練時間<input type="time" id="planTime" value="07:00" required></label></div>'+
  '<select aria-label="跳到環節" id="planStage"><option value="">跳到環節…</option>'+stages+'</select>'+
  '<div class="plan-jump">'+["07:00","07:30","09:00","12:15","18:00"].map(v=>'<button data-minute="'+v+'">'+v+'</button>').join("")+'</div></div>'+
- '<p class="muted plan-note">依原排程預覽，不含臨時交辦或現場進度。關閉即回到現場。</p><div id="planOutput" aria-live="polite"></div>')
+ clockTools()+'<p class="muted plan-note">依原排程預覽，不含臨時交辦或現場進度。角色切換只供查閱。</p><div id="planOutput" aria-live="polite"></div>')
  const time=el("planTime"),who=el("planPerson"),stage=el("planStage"),output=el("planOutput");
+ if(practice)time.value=fmt(clock);
  function draw(){
   const viewer=people.find(p=>!p.disabled&&p.name===who.value);
   if(!person?.admin||!viewer){output.textContent="無法查看此角色";return}

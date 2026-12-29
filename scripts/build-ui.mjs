@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { build } from "esbuild";
 import { resolve, dirname } from "node:path";
 const read = (n) => readFile("src/ui/" + n, "utf8");
-const FILES = ["core.js", "motion.js", "sync.js", "now.js", "rehearsal.js", "views.js", "shell.js", "dialogs.js", "admin.js"];
+const FILES = ["core.js", "motion.js", "sync.js", "now.js", "rehearsal.js", "local-clock.js", "views.js", "shell.js", "dialogs.js", "admin.js"];
 const IMPORTS = `
 import {seed} from "./src/ui/seed.js";
 import {applyCommand,requiredVersions} from "./src/server/commands.ts";
@@ -27,7 +27,7 @@ async function bundle(transport, extra = "") {
   // UI_TEST=1 只給本機自動測試用，正式建置不會帶入
   const test = process.env.UI_TEST === "1", minify = !test;
   const parts = await Promise.all([...FILES, transport, "actions.js"].map(read));
-  const r = await build({ stdin: { contents: IMPORTS + extra + parts.join("\n") + (test ? "\nwindow.T=s=>eval(s);" : ""), resolveDir: process.cwd(), sourcefile: "ui.js" },
+  const r = await build({ stdin: { contents: IMPORTS + "const V16_CLOCK="+(process.env.V16_CLOCK==="1")+";\n" + extra + parts.join("\n") + (test ? "\nwindow.T=s=>eval(s);" : ""), resolveDir: process.cwd(), sourcefile: "ui.js" },
     bundle: true, format: "iife", platform: "browser", target: "es2020", write: false, minify, charset: "utf8", plugins: [alias] });
   return r.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 }

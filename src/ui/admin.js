@@ -1,7 +1,7 @@
 /* ---------- 右上角選單與事前設定 ---------- */
 function personMenu(){
  const setup=net.demo?"":rowlink("人員與登入","每個人的連結、代碼和裝置","people")+rowlink("賓客名單",state.guests.length?"目前 "+state.guests.length+" 筆":"還沒匯入","importguests")+rowlink("活動日期",state.settings.eventDate||"還沒設定","day")+rowlink("下載備份","整份資料存到這台電腦","backup");
- modalOpen(person.name,'<p class="muted" style="margin-bottom:6px">'+esc(roleLabel(person))+'</p>'+(person.admin?rowlink("逐桌遊戲","每桌道具及完成狀態","page:tables")+rowlink("操作紀錄","誰做了什麼、誰代勾","page:logs")+(setup?fold("setup","事前設定","",setup):""):"")
+ modalOpen(person.name,'<p class="muted" style="margin-bottom:6px">'+esc(roleLabel(person))+'</p>'+(person.admin?rowlink("演練預覽",practice?"本機演練 · "+fmt(clock):"依角色與時間查看工作","rehearse")+rowlink("逐桌遊戲","每桌道具及完成狀態","page:tables")+rowlink("操作紀錄","誰做了什麼、誰代勾","page:logs")+(setup?fold("setup","事前設定","",setup):""):"")
   +(net.demo?demoMenu():(net.storageLimited?'<div class="note">這個瀏覽器不能暫存資料，沒網路時請不要關掉頁面。</div>':"")+rowlink("我的登入代碼與裝置","換手機登入、登出其他裝置","access:"+person.name)+'<p class="foot">'+syncText()+(outbox.length?"，"+outbox.length+" 筆等待送出":"")+'</p><div class="links">'+btn("重新同步","resync")+btn("登出","logout")+'</div>'));
  bindDemo()}
 function dayDialog(){modalOpen("活動日期",'<label class="formlabel" for="eventDate">哪一天辦？（台灣時間）</label><input id="eventDate" type="date" value="'+esc(state.settings.eventDate)+'"><p class="muted" style="margin:10px 0">到了當天才能開始流程，時間會照實際時鐘走。</p>'+btn("儲存日期","saveday","primary fullwidth"))}
