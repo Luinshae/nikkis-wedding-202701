@@ -22,20 +22,24 @@ function render(){
  if(openStages.has(key))s.querySelectorAll("details[data-stage-key]").forEach(d=>d.open=openStages.get(key).includes(d.dataset.stageKey));
  s.querySelectorAll(".tabs").forEach(t=>{const on=t.querySelector(".active");if(on)t.scrollLeft=on.offsetLeft-60});
  renderedViewKey=key;s.scrollTop=viewPositions.get(key)||0;moveView(from,old,oldScroll);
- if(el("guestSearch"))el("guestSearch").oninput=e=>{guestQuery=e.target.value;redrawGuestRows()};
+ if(el("guestSearch")){
+  el("guestSearch").oninput=e=>{guestEdit="";guestQuery=e.target.value;redrawGuestRows();const scroll=el("pageScroll");if(scroll.scrollTop>0||guestQuery)scroll.scrollTop+=el("guestRows").getBoundingClientRect().top-scroll.getBoundingClientRect().top-66};
+  el("guestSearch").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();guestJump(true)}}
+ }
 }function resetView(){trail=[];clearViewPositions();page="home";guestSession=clock>=17*60?"晚宴":"午宴";guestQuery="";phaseTab="";justDone.clear();openUnits.clear();if(modal.open)modal.close();render()}
 // 存檔後要換頁時用：記得從哪裡來，「返回」才會對
 function goTo(p,top=false){if(p!==page){trail.push(place());trail=trail.slice(-30)}page=p;if(modal.open)modal.close();if(top)viewPositions.delete(person.name+"::"+p+"::");render();if(top)el("pageScroll").scrollTop=0}
 
 /* ---------- 返回：記住走過的頁面和彈出視窗 ---------- */
 let trail=[],dlgTrail=[],dlgNow="";
-const DLG=["activity","resource","issue","prep","delay","menu","guestask","seat","moveguest","announce","newissue","newtask","confirmcomplete","report","assign","extraassign","guestundo","day","people","invite","access","accessask","importguests","editresource","uncast","logout"];
+const DLG=["laterplan","flowmenu","rehearse","activity","resource","issue","prep","delay","menu","seat","moveguest","announce","newissue","newtask","confirmcomplete","report","assign","extraassign","day","people","invite","access","accessask","importguests","editresource","castmore","uncast","logout"];
 const placeName=p=>PAGE_TITLE[p.page]||"現在";
 const place=()=>({page});
 function goBack(){const p=trail.pop();if(!p)return;page=p.page;navDir=-1;render()}
 function dlgBack(){const s=dlgTrail.pop();if(s){const old=copyBody(),h=modal.offsetHeight,y=modal.scrollTop;dlgNow=s.replace(/^backdelay:([^,]+),.*/,"delay:$1");action(s);dlgHead();stepSheet(old,h,y,-1)}}
 function dlgHead(){const h=document.querySelector("#dialogbody .dlg-head");if(!h||!modal.open)return;h.querySelector(".dlg-back")?.remove();if(dlgTrail.length)h.insertAdjacentHTML("afterbegin",btn("‹ 返回","dlgback","ghost dlg-back"))}
 function run(s){
+ if(!/^(guest|confirmundo:|absentundo:|acceptguest:)/.test(s))guestEdit="";
  if(s==="back"){goBack();return}if(s==="dlgback"){dlgBack();return}
  const from=place(),wasOpen=modal.open,k=s.split(":")[0],title=()=>el("dialogbody").querySelector("h2")?.textContent,before=title(),old=wasOpen&&copyBody(),h=modal.offsetHeight,y=modal.scrollTop;let deeper=false;
  const mins=k==="applydelay"?Number(el("delta")?.value)*Number(document.querySelector('input[name="direction"]:checked')?.value||1):0;

@@ -7,7 +7,7 @@ export const canTask=(s:State,p:Person,t:Task)=>!!p.admin||(s.overrides[t.id]||t
 export const resolved=(s:State,t:Task)=>['done','fallback'].includes(s.taskState[t.id]);
 export const fstart=(s:State,a:Activity)=>s.actualStarts[a.id]??(a.start+(s.offsets[a.id]||0));
 export const fend=(s:State,a:Activity)=>s.actualEnds[a.id]??(a.end+(s.offsets[a.id]||0)+(s.endOffsets[a.id]||0));
-export const fmt=(v:number)=>{const m=((v%1440)+1440)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
+export const fmt=(v:number)=>{const m=((v%1440)+1440)%1440;return (v>=1440?"次日 ":"")+`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
 export function nowMinute(s:State,mode:string,at:Date=new Date()):number {
   if(mode==='training')return s.trainingClock;
   const parts=Object.fromEntries(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(at).map(p=>[p.type,p.value]));
@@ -29,7 +29,8 @@ export function planDelay(data:Seed,s:State,id:string,d:number,clock:number){
     if(x.id==='D01'&&id!=='D01'&&fstart(s,x)+delta<x.start)delta=x.start-fstart(s,x);
     shifts.push({id:x.id,ds:delta,de:delta});lastEnd=fend(s,x)+delta;
   }
-  if(shifts.some(x=>fstart(s,data.activities.find(a=>a.id===x.id)!)+x.ds<0||fend(s,data.activities.find(a=>a.id===x.id)!)+x.de>1440))throw new AppError(422,'調整會超出活動當日，請檢查日期與流程。');
+  const limit=Math.max(1440,...data.activities.map(a=>fend(s,a)));
+  if(shifts.some(x=>fstart(s,data.activities.find(a=>a.id===x.id)!)+x.ds<0||fend(s,data.activities.find(a=>a.id===x.id)!)+x.de>(limit>1440?2880:limit)))throw new AppError(422,'調整會超出活動當日，請檢查日期與流程。');
   return shifts;
 }
 export function taskBucket(data:Seed,s:State,t:Task,clock:number){
@@ -42,4 +43,14 @@ export function taskBucket(data:Seed,s:State,t:Task,clock:number){
   if(t.when==='開始前'&&(plan<=clock||!!t.trigger&&((s.current===t.trigger&&s.started)||s.completed.includes(t.trigger)||s.actualStarts[t.trigger]!=null)))return 'prep';
   if(t.type==='提醒'&&a.planning==='自行安排'&&fstart(s,a)<=clock&&clock<fend(s,a))return 'parallel';
   return 'future';
+}
+
+// Preserve overlapping activities and the original intervals on late starts.
+export function alignLateStart(data:Seed,s:State,a:Activity,minute:number,legacy=false){
+ const planned=a.start+(s.offsets[a.id]||0),delta=minute-planned;
+ if(delta<=0||(!legacy&&a.id!==data.activities[0].id&&minute<fend(s,a)))return;
+ if(legacy)s.endOffsets[a.id]=0;
+ for(const x of data.activities.slice(data.activities.indexOf(a))){
+  if(!s.completed.includes(x.id))s.offsets[x.id]=(s.offsets[x.id]||0)+delta;
+ }
 }

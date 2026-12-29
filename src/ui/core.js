@@ -5,7 +5,7 @@ function ic(n){return '<span class="icon"><svg viewBox="0 0 24 24" width="18" he
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const el=id=>document.getElementById(id);
 const modal=el("modal");
-function toast(msg,ms=2600){el("toast").textContent=msg;el("toast").classList.remove("hide");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el("toast").classList.add("hide"),ms)}
+function toast(msg,ms=2600){el("toast").classList.toggle("guest-success",String(msg).includes("已報到"));el("toast").textContent=msg;el("toast").classList.remove("hide");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el("toast").classList.add("hide"),ms)}
 function act(id){return D.activities.find(a=>a.id===id)}
 function curr(){return act(state.current)}
 function idx(id){return D.activities.findIndex(a=>a.id===id)}
@@ -23,13 +23,24 @@ const BRAND=Object.freeze({name:"王周府・家宴",subtitle:"姵吟 ＆ 啓瑋
 const PAGE_TITLE=Object.freeze({rundown:"流程",chat:"廣播",guests:"賓客",tables:"逐桌遊戲",logs:"操作紀錄"});
 function roleLabel(p){return p.admin?(p.kind==="couple"?"活動主人・管理者":"現場總控・管理者"):p.role}
 // 沒有上一頁時放品牌；有上一頁時放返回。頁面大標題跟著內容捲動，不佔固定空間。
-function appHeader(){const prev=trail.at(-1);return '<div class="mast-left">'+(prev?btn("‹ "+esc(placeName(prev)),"back","ghost back",'aria-label="返回上一頁：'+esc(placeName(prev))+'"'):'<span class="mark" aria-hidden="true">囍</span><div class="brand"><b>'+esc(BRAND.name)+'</b><small>'+esc(BRAND.subtitle)+'</small></div>')+'</div><div class="mast-right">'+btn('<span class="who-am"><b>'+esc(person.name)+'</b><small>'+esc(roleLabel(person))+'</small></span>'+face(person.name),"menu","me",'aria-label="'+esc(person.name)+'，開啟選單"')+'</div>'}
-const pageHead=()=>page==="home"?"":'<div class="page-head '+(page==="chat"?"":"sprig")+'"><h1>'+esc(PAGE_TITLE[page])+'</h1>'+(page==="chat"?btn("發廣播","announce","primary"):"")+'</div>';
+function appHeader(){return '<div class="mast-left"><span class="mark" aria-hidden="true">囍</span><div class="brand"><b>'+esc(BRAND.name)+'</b><small>'+esc(BRAND.subtitle)+'</small></div></div><div class="mast-right">'+btn('<span class="who-am"><b>'+esc(person.name)+'</b><small>'+esc(roleLabel(person))+'</small></span>'+face(person.name),"menu","me",'aria-label="'+esc(person.name)+'，開啟選單"')+'</div>'}
+function toolIcon(kind,label,action,cls=""){
+ const paths={
+ check:'<circle cx="9" cy="7" r="3.4"/><path d="M2 20v-1a6 6 0 0 1 6-6h2q2 0 3 1m1-4 2.5 2.5L22 7"/>',
+ move:'<path d="M3 8h17l-4-4M21 16H4l4 4"/>',
+ undo:'<path d="M4 9h10a5 5 0 0 1 0 10M9 4l-5 5 5 5"/>',
+ close:'<path d="M6 6l12 12M6 18 18 6"/>',
+ compose:'<path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M9 15l1-4 9-9 3 3-9 9z"/>',
+ more:'<path stroke-width="3.5" d="M5 12h.01M12 12h.01M19 12h.01"/>'};
+ return btn('<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+paths[kind]+'</svg>',action,'tool-icon icon-'+kind+' '+cls,'aria-label="'+esc(label)+'" title="'+esc(label)+'"')
+}
+const pageHead=()=>page==="home"?"":page==="tables"||page==="logs"?
+ '<div class="page-head"><h1>'+esc(PAGE_TITLE[page])+'</h1>'+(trail.length?btn("返回","back","ghost secondary-back"):"")+'</div>': '<div class="page-head"><h1>'+esc(PAGE_TITLE[page])+'</h1>'+(page==="chat"?toolIcon("compose","發廣播","announce"):pageOrnament(page))+'</div>';
 const tabs=(list,now,action,label)=>'<div class="tabs" role="group" aria-label="'+label+'">'+list.map(x=>btn(esc(x),action+":"+x,x===now?"active":"",'aria-pressed="'+(x===now)+'"')).join("")+'</div>';
 const btn=(label,action,cls="",extra="")=>'<button class="'+cls+'" data-action="'+esc(action)+'" '+extra+'>'+label+'</button>';
 const card=(body,cls="")=>'<section class="card '+cls+'">'+body+'</section>';
 const bar=(n,d)=>'<div class="bar"><i style="width:'+(d?Math.round(n/d*100):0)+'%"></i></div>';
-function modalOpen(title,content){el("dialogbody").innerHTML='<div class="dlg-head"><h2>'+esc(title)+'</h2>'+btn("關閉","close","ghost")+'</div>'+content;if(!modal.open){modal.showModal();sheetUp()}modal.scrollTop=0}
+function modalOpen(title,content){el("dialogbody").innerHTML='<div class="dlg-head"><h2>'+esc(title)+'</h2>'+toolIcon("close","關閉","close","ghost")+'</div>'+content;if(!modal.open){modal.showModal();sheetUp()}modal.scrollTop=0}
 function issueRelevant(x){return person.admin||x.assignee===person.name||x.by===person.name||(x.participants||[]).includes(person.name)}
 function issueOpen(x){return x.state!=="resolved"}
 function issueUrgent(x){return x.priority==="urgent"||running(x.activity)||x.activity===next()?.id}
@@ -38,13 +49,18 @@ function issueStatus(x){return x.state==="resolved"?"已處理":x.state==="revie
 function issueMine(x){return x.assignee===person.name||x.by===person.name}
 function issueRow(x){return rowlink(x.title,(issueUrgent(x)&&issueOpen(x)?"立即處理 · ":"")+issueStatus(x)+" · 負責 "+(x.assignee||"待分派"),"issue:"+x.id)}
 function extraProgress(t){return t.completionMode==="individual"?t.assignees.filter(n=>!!t.responses?.[n]).length+"/"+t.assignees.length+" 人已回報":t.sharedResult?"共同完成":"待共同完成"}
-function taskPlanTime(t){
+function taskPlanTime(t,start=fstart,end=fend){
  const a=act(t.activity);if(!a)return createdMinute(t);
- if(t.id==="L07-R02"){const n=act("L08");return fstart(n)-15}
- if(isExtra(t))return Math.max(fstart(a),createdMinute(t));
- if(t.when==="開始前")return fstart(a)-(t.lead||0);
- if(t.when==="交接時")return fend(a);
- return fstart(a)
+ if(t.id==="L07-R02"){const n=act("L08");return start(n)-15}
+ if(isExtra(t))return Math.max(start(a),createdMinute(t));
+ if(t.when==="開始前")return start(a)-(t.lead||0);
+ if(t.when==="交接時")return end(a);
+ return start(a)
+}
+function unitTime(u,start=fstart,end=fend){
+ const t=u.t;
+ if(t.id==="P02-R01"&&u.names.includes("曉萍"))return start(act("P02"))+90;
+ return taskPlanTime(t,start,end)
 }
 function triggerActive(t){return !!t.trigger&&(running(t.trigger)||state.completed.includes(t.trigger)||state.actualStarts[t.trigger]!=null)}
 function createdMinute(t){const [h,m]=(t.createdAt||"0:0").split(":").map(Number);return h*60+m}

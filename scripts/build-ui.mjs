@@ -3,12 +3,12 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { build } from "esbuild";
 import { resolve, dirname } from "node:path";
 const read = (n) => readFile("src/ui/" + n, "utf8");
-const FILES = ["core.js", "motion.js", "sync.js", "now.js", "views.js", "shell.js", "dialogs.js", "admin.js"];
+const FILES = ["core.js", "motion.js", "sync.js", "now.js", "rehearsal.js", "views.js", "shell.js", "dialogs.js", "admin.js"];
 const IMPORTS = `
 import {seed} from "./src/ui/seed.js";
 import {applyCommand,requiredVersions} from "./src/server/commands.ts";
 import {nowMinute,planDelay,fmt,canWriteGuests,canMoveGuests,fstart as sharedStart,fend as sharedEnd} from "./src/shared/rules.ts";
-import {unitsOf,isExtra,extraDone,here,namesIn as namesOf,canTick as sharedCanTick} from "./src/shared/units.ts";
+import {earlyAllowed,unitsOf,isExtra,extraDone,here,namesIn as namesOf,canTick as sharedCanTick} from "./src/shared/units.ts";
 import {SEATS,COUPLE_SEAT,seatPos} from "./src/shared/seats.ts";
 const namesIn=s=>namesOf(people,s);
 `;

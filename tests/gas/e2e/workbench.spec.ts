@@ -20,6 +20,21 @@ test.describe.configure({ mode: "serial" });
 test("登入、設定、匯入到多人同步的一整套流程", async ({ browser }) => {
   test.setTimeout(240000);
   const admin = await phone(browser, "小綠"), a = admin.ui;
+  // 預覽不需要設定活動日期，不能送出共用操作。
+  const commands:string[]=[];
+  admin.page.on("request",req=>{if(req.postData()?.includes("/api/commands"))commands.push(req.url())});
+  await a.locator('[data-action="rehearse"]').click();
+  await expect(a.locator("#planOutput")).toContainText("啓瑋梳化");
+  await a.locator("#planPerson").selectOption("曉萍");
+  await a.locator("#planTime").fill("08:59");
+  await expect(a.locator('[data-plan="now"] [data-plan-task="P02-R01"]')).toHaveCount(0);
+  await a.locator('[data-minute="09:00"]').click();
+  await expect(a.locator('[data-plan="now"]')).toContainText("曉萍梳化");
+  await a.locator('#planStage').selectOption('12:30');
+  await expect(a.locator('#planTime')).toHaveValue("12:30");
+  await a.locator('dialog .icon-close').click();
+  expect(commands).toEqual([]);
+  await expect(a.locator(".me")).toContainText("小綠");
   // 還沒設定日期時不能開始
   await expect(a.locator(".headline")).toHaveText("還沒設定活動日期");
   await a.getByRole("button", { name: "設定活動日期" }).click();
@@ -34,10 +49,11 @@ test("登入、設定、匯入到多人同步的一整套流程", async ({ brows
   await a.locator("#guestFile").setInputFiles({ name: "名單.csv", mimeType: "text/csv", buffer: Buffer.from("\ufeff" + csv) });
   await expect(a.locator("#guestPreview")).toContainText("午宴 2 人會來，喜餅 2 份");
   await a.getByRole("button", { name: "確認匯入" }).click();
-  await expect(a.locator(".floor")).toContainText("同事桌");
+  await a.locator('[data-action="session:午宴"]').click();await expect(a.locator(".floor")).toContainText("同事桌");
 
   const jing = await phone(browser, "靖翔"), yi = await phone(browser, "資頤"), koko = await phone(browser, "KOKO"), wei = await phone(browser, "承偉"), hu = await phone(browser, "Hu");
   const everyone = [admin, jing, yi, koko, wei, hu];
+  await expect(jing.ui.locator('[data-action="rehearse"]')).toHaveCount(0);
   // 管理者有設定選單，工作人員沒有
   await jing.ui.locator(".me").click();
   await expect(jing.ui.locator("dialog")).not.toContainText("事前設定");
@@ -63,6 +79,7 @@ test("登入、設定、匯入到多人同步的一整套流程", async ({ brows
   await tab(jing, "廣播");
   await expect(jing.ui.locator(".cast button")).toHaveCount(0);
   await koko.ui.locator(".cast button").click();
+  await koko.ui.getByRole("button",{name:"撤下這則廣播"}).click();
   await koko.ui.locator("dialog .danger").click();
   await expect(koko.ui.locator("#main")).not.toContainText("麥克風換電池");
   await sync(jing);
@@ -81,26 +98,97 @@ test("登入、設定、匯入到多人同步的一整套流程", async ({ brows
   await expect(koko.ui.locator(".cast")).toContainText("已完成");
 
   // 兩個人同時報到同一位，只算一次；喜餅一起算
-  await tab(yi, "賓客"); await tab(admin, "賓客");
-  for (const p of [yi, admin]) { await p.ui.locator(".tb", { hasText: "同事桌" }).click(); await p.ui.locator("dialog .guestrow", { hasText: "測試甲" }).getByRole("button", { name: "報到" }).click(); }
-  await Promise.all([yi, admin].map((p) => p.ui.getByRole("button", { name: "報到，喜餅 2 份已給" }).click()));
-  for (const p of [yi, admin]) await expect(p.ui.locator(".guest-nums")).toContainText("到場 1／2");
+  await tab(yi, "賓客"); await yi.ui.locator('[data-action="session:午宴"]').click(); await tab(admin, "賓客");
+  for(const p of [yi,admin]) await p.ui.locator(".tb",{hasText:"同事桌"}).click();
+  await Promise.all([yi,admin].map(p=>p.ui.locator("dialog .guestrow",{hasText:"測試甲"}).getByRole("button",{name:"報到並給餅"}).click()));
+  for(const p of [yi,admin]){
+    await expect(p.ui.locator(".guest-nums")).toContainText("到場 1／2");
+    await p.ui.locator('dialog [data-action="close"]').click();
+  }
   await sync(yi); await expect(yi.ui.locator(".guest-nums")).toContainText("喜餅已給 2／2");
   await expect(yi.ui.locator(".alert-strip.bad")).toHaveCount(0);
+  await expect(yi.ui.locator(".plan")).not.toContainText("測試甲");
+  await expect(yi.ui.locator(".plan")).toContainText("1 / 2 到場");
+  await expect(yi.ui.locator("#directory")).toHaveCount(0);
+  const planSize=async()=>{
+    const plan=yi.ui.locator(".plan");
+    await expect(plan).toBeVisible();
+    return plan.evaluate(e=>{const r=e.getBoundingClientRect();return [r.width,r.height]});
+  };
+  const before=await planSize();
+  expect(before.every(n=>n>0)).toBe(true);
+  await yi.ui.locator("#guestSearch").fill("測試甲");
+  await expect(yi.ui.locator(".plan .match-seat")).toContainText("同事桌");
+  await expect(yi.ui.locator("#directory .guestrow",{hasText:"測試甲"})).toContainText("已到");
+  await expect.poll(planSize).toEqual(before);
+  await yi.ui.locator("#guestSearch").press("Enter");
+  await expect(yi.ui.locator("#directory .guestrow")).toBeInViewport();
+  await yi.ui.locator("#guestSearch").fill("");
   // 所有人看得到座位；沒有報到權限的人沒有報到按鈕
-  await sync(koko); await tab(koko, "賓客"); await koko.ui.locator(".tb", { hasText: "同事桌" }).click();
+  await sync(koko); await tab(koko, "賓客"); await koko.ui.locator('[data-action="session:午宴"]').click(); await koko.ui.locator(".tb", { hasText: "同事桌" }).click();
   await expect(koko.ui.locator("dialog")).toContainText("測試,乙");
-  await expect(koko.ui.locator("dialog").getByRole("button", { name: "報到", exact: true })).toHaveCount(0);
+  await expect(koko.ui.locator("dialog").getByRole("button", { name: /報到|換桌/ })).toHaveCount(0);
   // 承偉可以換桌
-  await sync(wei); await tab(wei, "賓客"); await wei.ui.locator(".tb", { hasText: "同事桌" }).click();
-  await wei.ui.locator("dialog .guest-main", { hasText: "測試,乙" }).click();
-  await wei.ui.getByRole("button", { name: "換桌" }).click();
+  await sync(wei); await tab(wei, "賓客"); await wei.ui.locator('[data-action="session:午宴"]').click(); await wei.ui.locator(".tb", { hasText: "同事桌" }).click();
+  await wei.ui.locator("dialog .guestrow", { hasText: "測試,乙" }).getByRole("button", { name: "換桌" }).click();
   await wei.ui.locator("dialog .tb", { hasText: "中間長桌" }).click();
   await expect(wei.ui.locator("#toast")).toContainText("測試,乙 換到中間長桌");
 
+  await sync(admin);
+  // Hold the correction response while checking another guest in.
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  let intercepted=false;
+  await admin.page.route("**/rpc", async route=>{
+    if(!intercepted&&route.request().postData()?.includes("guest.checkin")){
+      intercepted=true;await gate;
+    }
+    return route.continue();
+  });
+  const q=a.locator("#guestSearch"),nums=a.locator(".guest-nums");
+  await q.fill("測試");
+  const first=a.locator("#directory .guestrow",{hasText:"測試甲"});
+  const second=a.locator("#directory .guestrow",{hasText:"測試,乙"});
+  const undo=async()=>{await first.locator(".icon-undo").click();await first.getByText("誤按報到").click()};
+  await undo();
+  await expect(first).toContainText("取消中");
+  await expect(first.locator("button")).toHaveCount(0);
+  await expect(nums).toContainText("喜餅已給 2／2");
+  await second.locator(".icon-check").click();
+  if(await second.getByText("仍要報到").count())await second.getByText("仍要報到").click();
+  await expect(second).toContainText("已到");
+  await expect(first).toContainText("取消中");
+  release();
+  await expect(nums).toContainText("喜餅已給 0／2");
+  expect(intercepted).toBe(true);
+  await expect(q).toHaveValue("測試");
+  await expect(first.locator(".icon-check")).toBeVisible();
+  await first.locator(".icon-check").click();
+  await sync(admin);
+  await expect(nums).toContainText("喜餅已給 2／2");
+  await admin.page.context().setOffline(true);
+  await undo();
+  await expect(first).toContainText("取消待同步");
+  await expect(nums).toContainText("喜餅已給 2／2");
+  await admin.page.context().setOffline(false);
+  await expect(nums).toContainText("喜餅已給 0／2");
+  await sync(yi);
+  await expect(yi.ui.locator(".guest-nums")).toContainText("喜餅已給 0／2");
+  await expect(yi.ui.locator(".guest-nums")).toContainText("到場 1／2");
   // 結束環節，沒做完的一起勾
   await tab(admin, "現在");
-  await a.getByRole("button", { name: "結束這一段" }).click();
+  await expect(jing.ui.locator(".flow-control")).toHaveCount(0);
+  await a.locator(".flow-control").click();
+  await a.locator("dialog [data-action^='delay:']").click();
+  await expect(a.locator("#delta")).toBeVisible();
+  await a.locator("dialog .dlg-back").click();
+  await a.locator("dialog [data-action='hold']").click();
+  await expect(a.locator(".focus .chip")).toContainText("暫停中");
+  await a.locator(".flow-control").click();
+  await a.locator("dialog [data-action='hold']").click();
+  await expect(a.locator(".focus .chip")).not.toContainText("暫停中");
+  await a.locator(".flow-control").click();
+  await a.locator("dialog [data-action=confirmcomplete]").click();
   await a.getByRole("button", { name: /全部打勾並結束|確認結束/ }).click();
   await expect(a.locator(".focus .label")).toContainText("剛結束");
   for (const p of everyone) expect(p.errors).toEqual([]);

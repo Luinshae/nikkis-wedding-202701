@@ -78,3 +78,22 @@ test('replacing the guest list keeps arrivals, seats move by permission, and bad
   assert.throws(()=>f.store.command('小綠',cmd(f.store,'guest.import','',{guests:[g('d','z9')]})));
 }finally{f.close();}});
 test('times before the event day still display as clock times',async()=>{const {fmt}=await import('../src/shared/rules.js');assert.equal(fmt(-695),'12:25');assert.equal(fmt(745),'12:25');});
+
+test('agenda preparation is reversible, role scoped and never completes a gate',()=>{
+ const f=fixture();
+ try{
+ const set=(person:string,key:string,done=true)=>f.store.command(person,cmd(f.store,'unit.set',key,{done,early:true}));
+ const key='T03-R01@小綠',s=f.store.read();
+ fails(()=>set('Hu',key),403);
+ fails(()=>set('小綠','T03-R01@姵吟'),403);
+ for(const t of seed.tasks.filter(t=>t.scope!=='每桌'&&t.gate!=='不阻擋')){
+  for(const u of unitsOf(seed,s,t))fails(()=>set('小綠',u.key),403)
+ }
+ set('小綠',key);assert.ok(f.store.read().unitDone?.[key]);
+ set('小綠',key,false);assert.ok(!f.store.read().unitDone?.[key]);
+ set('靖翔','T05-C02');assert.ok(f.store.read().unitDone?.['T05-C02']);
+ set('婕儀','T05-C02',false);
+ assert.deepEqual(f.store.read().completed,s.completed);
+ assert.equal(f.store.read().current,s.current);
+ }finally{f.close()}
+});

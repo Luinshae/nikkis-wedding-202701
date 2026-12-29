@@ -3,7 +3,7 @@
 import type { ExtraTask, Person, Result, Seed, State, Task } from './model.js';
 import { resolved } from './rules.js';
 export interface Unit { key: string; t: Task|ExtraTask; names: string[]; who: string[]; title: string; done: Partial<Result>|null }
-const XP:Record<string,string>={"P01-R01":"依原安排梳化（個人行程）","L01-C03":"配合核對二樓桌牌與帶位區","L01-R01":"與饅頭、承偉在二樓迎賓及帶位","L02-C01":"協助確認主要賓客入座","L03-C01":"配合確認安全的寶寶交接方式","L03-R02":"新人進場後，把饅頭交給新人","L07-R02":"配合家人確認饅頭抓周前的狀況","L08-C02":"與家人確認饅頭適合開始抓周","L08-R01":"配合家人陪伴饅頭抓周","L09-R01":"逐桌敬酒時陪顧饅頭","T01-R01":"帶饅頭回家"};
+const XP:Record<string,string>={"P02-R01":"曉萍梳化（個人行程）","L01-C03":"配合核對二樓桌牌與帶位區","L01-R01":"與饅頭、承偉在二樓迎賓及帶位","L02-C01":"協助確認主要賓客入座","L03-C01":"配合確認安全的寶寶交接方式","L03-R02":"新人進場後，把饅頭交給新人","L07-R02":"配合家人確認饅頭抓周前的狀況","L08-C02":"與家人確認饅頭適合開始抓周","L08-R01":"配合家人陪伴饅頭抓周","L09-R01":"逐桌敬酒時陪顧饅頭","T01-R01":"帶饅頭回家"};
 const LABELS:Record<string,Record<string,string>>={
  "L07-R01":{"小綠":"播放用餐背景音樂","資頤":"發放四份工作餐"},
  "L07-R02":{"小綠":"準備抓周轉播與流程","靖翔":"準備抓周區與道具","黃囍":"準備抓周攝影鏡位","KOKO":"準備抓周解說","姵吟":"配合家人確認饅頭狀況","啓瑋":"配合家人確認饅頭狀況","曉萍":"配合家人確認饅頭狀況"},
@@ -39,3 +39,10 @@ export function unitsOf(data:Seed,s:State,t:Task|ExtraTask):Unit[]{
   return groups.map(g=>({key:t.id+"@"+g[0],t,names:g,who:g,title:(g[0]==="姵吟"&&COUPLE_LABELS[t.id])||labelFor(t,g[0])||(groups.length>1&&dutyFor(data,s.people,t,g[0]))||t.name,done:done[t.id+"@"+g[0]]||null}));
 }
 export const canTick=(p:Person,u:Unit)=>!!p.admin||u.names.includes(p.name);
+
+// Only independent preparation work. Never include gates or combined on-site duties.
+const earlyKeys=new Set(["P03-R01@啓瑋","T03-R01@小綠","T05-C02",
+ "L07-R02@靖翔","L07-R02@黃囍","L07-R02@KOKO","L07-R02@小綠"]);
+export function earlyAllowed(u:Unit){
+ return !isExtra(u.t)&&u.t.gate==="不阻擋"&&earlyKeys.has(u.key);
+}

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { assert, type ExtraTask, type Person, type State, type Message, type Task } from '../shared/model.js';
-import { canTask, canMoveGuests, canWriteGuests, fstart, fend, fmt, nowMinute, planDelay, resolved } from '../shared/rules.js';
+import { alignLateStart, canTask, canMoveGuests, canWriteGuests, fstart, fend, fmt, nowMinute, planDelay, resolved } from '../shared/rules.js';
 import { seed } from './seed.js';
-import { unitsOf, canTick, type Unit } from '../shared/units.js';
+import { unitsOf, earlyAllowed, canTick, type Unit } from '../shared/units.js';
 import { SEATS, isSeat, seatPos } from '../shared/seats.js';
 
 const text=z.string().trim().min(1).max(4000),short=text.max(200),id=z.string().max(100),names=z.array(short).min(1).max(100);
@@ -13,7 +13,7 @@ const audienceChoice=z.discriminatedUnion('mode',[
   z.object({mode:z.literal('none')}).strict(),
 ]);
 const schemas={
-  'unit.set':z.object({done:z.boolean()}),
+  'unit.set':z.object({done:z.boolean(),early:z.boolean().optional()}),
   'cast.send':z.object({text:z.string().trim().min(1).max(200)}),
   'cast.withdraw':z.object({}),
   'guest.move':z.object({seat:z.string().refine(isSeat,'座位不存在')}),
@@ -104,6 +104,7 @@ export function applyCommand(s:State,p:Person,c:Command,mode:string,at=new Date(
     case 'unit.set':{
       const t=seed.tasks.find(t=>t.id===c.target.split('@')[0]&&t.scope!=='每桌'),u=t&&unitsOf(seed,s,t).find(u=>u.key===c.target);
       assert(u,404,'這件工作不存在，或已經換人負責。');assert(canTick(p,u),403,'這不是你的工作，請負責人或管理者打勾。','FORBIDDEN');
+      if(d.early)assert(earlyAllowed(u),403,"這項工作需要現場確認。","FORBIDDEN");
       if(!!u.done===d.done){skipVersion=true;break;}
       mark(u,d.done);description=`${d.done?'打勾':'取消打勾'}：${u.title}（${u.names.join('、')}）`;break;
     }
@@ -217,7 +218,7 @@ export function applyCommand(s:State,p:Person,c:Command,mode:string,at=new Date(
       const n=s.started?seed.activities.find((a,i)=>i>seed.activities.findIndex(a=>a.id===s.current)&&!s.completed.includes(a.id)):seed.activities[0];
       assert(n&&n.id===c.target&&(!s.started||s.completed.includes(s.current)),409,'請先結束目前活動，再開始下一段。');
       assert(seed.tasks.filter(t=>t.activity===n.id&&t.type==='勾選'&&t.when==='開始前'&&t.gate!=='不阻擋'&&t.scope!=='每桌').every(t=>resolved(s,t)),409,'必要準備尚未全部確認。');
-      s.started=true;s.current=n.id;s.actualStarts[n.id]=clock;s.hold=false;if(fend(s,n)<clock)s.endOffsets[n.id]=(s.endOffsets[n.id]||0)+clock-fend(s,n);description='開始 '+n.name;message(description);changed.add('schedule');break;
+      alignLateStart(seed,s,n,clock);s.started=true;s.current=n.id;s.actualStarts[n.id]=clock;s.hold=false;description='開始 '+n.name;message(description);changed.add('schedule');break;
     }
     case 'guest.checkin':{assert(canWriteGuests(p),403,'沒有賓客報到權限。','FORBIDDEN');const g=s.guests.find(g=>g.id===c.target);assert(g,404,'賓客不存在。');if(g.arrived===d.arrived){skipVersion=true;break;}if(!d.arrived)assert(d.reason,422,'請填寫更正原因。');g.arrived=d.arrived;g.at=d.arrived?time:'';g.by=d.arrived?p.name:'';description=`${d.arrived?'確認到場':'撤回報到'}：${g.name} · ${g.session}${d.reason?' · '+d.reason:''}`;changed.add(`guest:${g.id}`);break;}
     case 'guest.import':{admin();const gs=d.guests as Omit<State['guests'][number],'arrived'|'at'|'by'>[];assert(new Set(gs.map(g=>g.id)).size===gs.length,422,'匯入 ID 重複。');for(const g of gs){const old=s.guests.find(x=>x.id===g.id);if(old)Object.assign(old,g);else s.guests.push({...g,arrived:false,at:'',by:''});changed.add(`guest:${g.id}`);}let gone=0;if(d.replace){const keep=new Set(gs.map(g=>g.id)),before=s.guests.length;s.guests=s.guests.filter(g=>keep.has(g.id)||g.arrived);gone=before-s.guests.length;}

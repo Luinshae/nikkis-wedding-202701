@@ -1,5 +1,5 @@
 import { assert, AppError, type State } from "../shared/model.js";
-import { canReadGuests, fmt, nowMinute } from "../shared/rules.js";
+import { alignLateStart, fend, canReadGuests, fmt, nowMinute } from "../shared/rules.js";
 import {
   applyCommand,
   requiredVersions,
@@ -23,6 +23,9 @@ export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 // 名單補上後來加入的人。已存在的人員、權限和紀錄都不更動。
 export function migrate(raw: string): Envelope {
   const env = JSON.parse(raw.replace(/姿頤/g, "資頤")) as Envelope, s = env.state;
+  const active=seed.activities.find(x=>x.id===s.current);
+  if(active && s.started && !s.completed.includes(active.id) && s.actualStarts[active.id]!=null && fend(s,active)===s.actualStarts[active.id] && active.end>active.start)
+    alignLateStart(seed,s,active,s.actualStarts[active.id],true);
   s.unitDone ??= {};
   s.tableNames ??= {};
   for (const p of seed.people)
