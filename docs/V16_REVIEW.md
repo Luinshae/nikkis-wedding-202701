@@ -2,7 +2,18 @@
 
 ## 第 24 版更新
 
-僅 V16 測試站以 `V16_CLOCK=1 npm run build:gas` 建置，再以 `V16_CLOCK=1 npm run test:gas:e2e` 驗收。管理者預設本機 07:00 手動開始，未送出的共用操作優先。右上頭像 → 演練預覽可套用時間或切回共用實際時間。角色預覽僅供查看。切回實際時間或重新載入會捨棄本機演練。普通成員維持共用模式。共用模式保留原進度，未重設。第 24 版驗收 58 項 Node、53 項 GAS、5 組端對端測試。未推送 GitHub。
+僅 V16 測試站以 `V16_CLOCK=1 npm run build:gas` 建置，再以 `V16_CLOCK=1 npm run test:gas:e2e` 驗收。管理者預設本機 07:00 手動開始，未送出的共用操作優先。右上頭像 → 演練預覽可套用時間或切回共用實際時間。角色預覽僅供查看。切回實際時間或重新載入會捨棄本機演練。普通成員維持共用模式。共用模式保留原進度，未重設。第 24 版驗收 58 項 Node、53 項 GAS、5 組端對端測試。版本標籤為 `nikki-v16-original` 與 `v16-r24`。
+
+## 直接比較完整差異
+
+```sh
+git fetch origin --tags
+git diff --stat nikki-v16-original v16-r24
+git diff nikki-v16-original v16-r24 -- src/ui src/shared src/server/commands.ts seed/event.json
+git diff ef5cc59 v16-r24 -- src/ui scripts/build-ui.mjs tests/gas/e2e
+```
+
+先釐清哪些是原版已有的功能，哪些是後續調整。回報時列出頁面、角色、操作步驟、預期與實際結果。切回實際時間後是共用操作，勿用線上名單試報到。
 
 ## 第 23 版記錄
 

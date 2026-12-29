@@ -8,6 +8,12 @@
 
 V16 已部署至獨立測試站第 24 版，正式站維持 V15。先讀審閱入口，再按下方驗收指令本機重現。原始交接文件可用 `git show a87dc74:HANDOFF.md` 查閱。
 
+## 第 24 版交接
+
+- 從 `nikki-v16-original` 到 `v16-r24` 的比較包含 Nikki 交付後的修改。原版提交為 a87dc74，第 23 版程式為 ef5cc59，第 24 版程式為 9cf13e5。
+- 先讀 src/ui/local-clock.js、sync.js、admin.js 和 rehearsal.js。管理者預設 07:00，按開始才走時。選時間不會換段，角色查閱不會更換登入身分。切回實際時間會恢復共用進度。一般成員直接使用共用模式。
+- 以 tests/gas/e2e/clock.spec.ts 和 workbench.spec.ts 重跑兩種模式。啟用方式見 README。站台管理權、GAS 設定與私人資料不包含在 Git 交接內。
+
 ## 待辦與待決定
 
 | 項目 | 狀態 | 誰決定 |

@@ -6,12 +6,20 @@
 
 **先讀 [HANDOFF.md](HANDOFF.md)**，再看 [與 V15 的差異和原因](docs/CHANGES_FROM_V15.md)、[AI 開發指引](AGENTS.md)、[GAS 部署與更新](docs/GAS_SETUP.md)、[多裝置登入](docs/DEVICE_LOGIN.md)。
 
+## 版本紀錄
+
+[Nikki 原始 V16](https://github.com/Luinshae/nikkis-wedding-202701/tree/nikki-v16-original) · [測試站第 24 版](https://github.com/Luinshae/nikkis-wedding-202701/tree/v16-r24) · [兩版差異](https://github.com/Luinshae/nikkis-wedding-202701/compare/nikki-v16-original...v16-r24)
+
+第 24 版沿用四頁架構。請優先檢查賓客報到與喜餅連動、換桌、提前完成工作，以及右上角頭像選單的「演練預覽」。測試站連結與個人登入方式另行提供。
+
 ## 在自己的電腦開啟
 
 使用 Node.js 24.13 以上及 npm。以下指令適用 macOS、Linux 或 WSL。請將專案放在一般目錄，避免放在以點開頭的隱藏目錄，Express 可能拒絕供應檔案。
 
 ```sh
 npm ci
+V16_CLOCK=1 npm run build:gas  # 僅重現 V16 測試站
+V16_CLOCK=1 npm run test:gas:e2e
 npm run build:demo      # 新版畫面：用瀏覽器開 .local/demo.html
 npm run preview:gas     # 模擬正式站（先執行 npm run build:gas），步驟見 GAS_SETUP
 npm run rehearse        # V15 的 Node 演練站，畫面仍是舊版
@@ -31,4 +39,4 @@ npm run rehearse        # V15 的 Node 演練站，畫面仍是舊版
 
 ## 交給 AI 的第一句話
 
-> 請先讀 AGENTS.md、HANDOFF.md 和 docs/CHANGES_FROM_V15.md，在本機跑完驗收指令，再告訴我哪些待辦需要我決定。我同意之前，不要部署、推送、核發登入或還原資料。
+> 請先讀 AGENTS.md、HANDOFF.md 和 docs/V16_REVIEW.md，比對 nikki-v16-original 與 v16-r24，在本機跑完驗收指令，再告訴我哪些待辦需要我決定。我同意之前，不要部署、推送、核發登入或還原資料。
