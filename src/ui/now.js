@@ -31,13 +31,13 @@ function unitRow(u,showWho=false,compact=false){
  const prep=a&&!late&&!isExtra(u.t)&&(u.t.id==="L07-R02"||(u.t.when==="開始前"&&!running(a.id)&&state.actualStarts[a.id]==null));
  const sub=[compact?"":fmt(unitTime(u)),!compact&&prep?"提前準備 · "+(u.t.id==="L07-R02"?act("L08").name:a.name):"",late?"前一段沒勾："+a.name:"",isExtra(u.t)?u.t.createdBy+" 臨時交辦":"",showWho?u.names.join("、"):!compact&&others.length&&!d?"和 "+others.join("、")+" 一起，一人勾就好":"",proxy?d.actor+" 代勾 "+d.time:""].filter(Boolean).join(" · ");
  return '<div class="it '+(compact?"compact-task ":"")+(d?"is-done":"")+'">'+(!canTick(u)?"":'<button class="tick" role="checkbox" aria-checked="'+!!d+'" aria-label="'+esc(u.title)+'" data-action="tick:'+esc(u.key)+'"><i></i></button>')+'<button class="it-main" aria-expanded="'+open+'" data-action="unit:'+esc(u.key)+'">'+(compact?'<time>'+fmt(unitTime(u))+'</time>':"")+'<b>'+esc(u.title)+'</b>'+(sub?'<small class="'+(late?"state-bad":"")+'">'+esc(sub)+'</small>':"")+(issue?'<small class="state-bad">有狀況，處理中</small>':"")+'</button></div>'+(open?unitMore(u):"")}
-function unitMore(u){const t=u.t,line=(k,v)=>v?'<p><b>'+k+'</b><span>'+esc(v)+'</span></p>':"";return '<div class="it-more">'+(a=>a?line("環節",a.name+" · "+fmt(fstart(a))+" 開始")+line("共同負責",u.names.length>1?u.names.join("、")+(isExtra(t)&&t.completionMode==="individual"?"":"（一人勾選即可）"):""):"")(act(t.activity))+(isExtra(t)?line("進度",extraProgress(t)):(t.id==="L07-R02"?"":line(t.id==="P02-R01"?"原訂時間":"完成標準",t.id==="P02-R01"?t.criteria.replace("，","\n"):t.criteria)+line("出狀況時",t.fallback)))+'<div class="row wrap">'+(canTick(u)&&!isExtra(t)?btn(ic("alert")+" 回報狀況","report:"+t.id,"slim"):"")+(person.admin&&isExtra(t)&&!extraDone(t)?btn("調整人員","extraassign:"+t.id,"slim"):person.admin&&t.type==="勾選"&&!isResolved(t)?btn("換人負責","assign:"+t.id,"slim"):"")+'</div></div>'}
+function unitMore(u){const t=u.t,line=(k,v)=>v?'<p><b>'+k+'</b><span>'+esc(v)+'</span></p>':"";return '<div class="it-more">'+(a=>a?line("環節",a.name+" · "+fmt(fstart(a))+" 開始")+line("共同負責",u.names.length>1?u.names.join("、")+(isExtra(t)&&t.completionMode==="individual"?"":"（一人勾選即可）"):""):"")(act(t.activity))+(isExtra(t)?line("進度",extraProgress(t)) :t.sheetDetail?line("工作內容",t.criteria)+line("出狀況時",t.fallback):(t.id==="L07-R02"?"":line(t.id==="P02-R01"?"原訂時間":"完成標準",t.id==="P02-R01"?t.criteria.replace("，","\n"):t.criteria)+line("出狀況時",t.fallback)))+'<div class="row wrap">'+(canTick(u)&&!isExtra(t)?btn(ic("alert")+" 回報狀況","report:"+t.id,"slim"):"")+(person.admin&&isExtra(t)&&!extraDone(t)?btn("調整人員","extraassign:"+t.id,"slim"):person.admin&&t.type==="勾選"&&!isResolved(t)?btn("換人負責","assign:"+t.id,"slim"):"")+'</div></div>'}
 
 /* ---------- 活動還沒開始 ---------- */
 function beforeCard(controls){
  const day=practice?"演練":state.settings.eventDate,n=D.activities[0],left=clock<0?Math.ceil(-clock/1440):0,missing=metrics(n).items.filter(t=>!isResolved(t)).length;
  const head=practice?"等待開始":!day?"還沒設定活動日期":left?"還有 "+left+" 天":"還沒開始";
- const sub=practice?"原訂 "+fmt(n.start)+" · "+n.name:!day?(person.admin?"設定後才能開始流程":"等主辦人設定"):day.replaceAll("-","/")+"　"+fmt(fstart(n))+" "+n.name;
+ const sub=practice?"原訂 "+fmt(n.start)+"–"+fmt(n.end)+" · "+n.name:!day?(person.admin?"設定後才能開始流程":"等主辦人設定"):day.replaceAll("-","/")+"　"+fmt(fstart(n))+" "+n.name;
  const go=!controls||!person.admin?"":!day?'<div class="actions">'+btn("設定活動日期","day","solid")+'</div>':left||clock>=1440?'<div class="actions">'+btn("修改日期","day")+'</div>':'<div class="actions">'+btn("開始「"+esc(n.name)+"」","go","solid",missing?"disabled":"")+'</div>'+(missing?'<div class="row spread" style="margin-top:8px"><span>還差 '+missing+' 項必要確認</span>'+btn("去確認","prep")+'</div>':"");
  return hero("","準備中","",head,'<div class="when"><span>'+esc(sub)+'</span></div>')+(go?'<div class="focus-tools">'+go+'</div>':"")}
 
@@ -106,7 +106,7 @@ function home(){
  if(upcoming){
  const times=new Map();
  for(const u of soon){const t=unitTime(u);if(!times.has(t))times.set(t,[]);times.get(t).push(u)}
- body+='<section id="upnext" tabindex="-1" aria-label="下一段工作"><h3><span class="stage-name"><small>下一段 · '+fmt(fstart(upcoming))+' 開始</small>'+esc(upcoming.name)+'</span></h3>'+([...times].map(([t,items])=>'<div class="timeslot"><time>'+esc(fmt(t))+(t<fstart(upcoming)?'<small>準備</small>':'')+'</time><div>'+items.map(u=>'<div class="assignment"><span>'+esc(u.title)+'</span>'+(person.admin?'<small>'+esc(u.names.join("、"))+'</small>':"")+'</div>').join("")+'</div></div>').join("")||'<p class="muted">這一段沒有其他待辦</p>')+'</section>'
+ body+='<section id="upnext" tabindex="-1" aria-label="下一段工作"><h3><span class="stage-name"><small>下一段 · '+fmt(fstart(upcoming))+' 開始</small>'+esc(upcoming.name)+'</span></h3>'+(upcoming.prep?'<p class="muted prep-note">'+esc(upcoming.prep)+'</p>':'')+([...times].map(([t,items])=>'<div class="timeslot"><time>'+esc(fmt(t))+(t<fstart(upcoming)?'<small>準備</small>':'')+'</time><div>'+items.map(u=>'<div class="assignment"><span>'+esc(u.title)+'</span>'+(person.admin?'<small>'+esc(u.names.join("、"))+'</small>':"")+'</div>').join("")+'</div></div>').join("")||'<p class="muted">這一段沒有其他待辦</p>')+'</section>'
  }
 
   const games=(person.admin||person.name==="婕儀")&&running("D08")?btn("逐桌遊戲","page:tables"):"";
@@ -116,16 +116,67 @@ function endDialog(){
  const a=curr(),left=aTasks(a.id).flatMap(units).filter(u=>!u.done||justDone.has(u.key)),n=left.filter(u=>!u.done).length;
  modalOpen("結束「"+a.name+"」？",(n?'<p>還有 '+n+' 件待辦，做完的請勾起來：</p>'+left.map(u=>unitRow(u,true)).join(""):'<p>這一段的工作都打勾了。</p>')+'<div class="stack" style="margin-top:16px">'+(n?btn("全部打勾並結束","completeall","primary")+(a.id==="D11"?"":btn("先結束，之後再補勾","complete")):btn("確認結束","complete","primary"))+'</div>')}
 // 打勾後重畫；開著的視窗也重畫，但正在填的表單不動，免得打到一半的字不見
-const FORM=["rehearse","delay","announce","newissue","newtask","report","assign","extraassign","issue","day","people","invite","access","accessask","importguests","editresource","castmore","uncast","logout","menu"];
+const FORM=["prediction","drawpanel","drawpractice","rehearse","delay","announce","newissue","newtask","report","assign","extraassign","issue","day","people","invite","access","accessask","importguests","editresource","castmore","uncast","logout","menu"];
 function refresh(){render();if(modal.open&&dlgNow&&!FORM.includes(dlgNow.split(":")[0])){const y=modal.scrollTop,open=[...modal.querySelectorAll("details[data-stage-key][open]")].map(d=>d.dataset.stageKey);action(dlgNow);modal.querySelectorAll("details[data-stage-key]").forEach(d=>d.open=open.includes(d.dataset.stageKey));dlgHead();modal.scrollTop=y}}
 
-/* ---------- 活動細節：員工先看自己的，別人的分工收合 ---------- */
+// Read-only detail overlay. Never replace the shared seed or mutate stored commands.
+let runSheet=null,runAt=0,runPending=false,runError=""
+function syncDetail(){
+ if(net.demo||runPending||!person||!navigator.onLine||Date.now()-runAt<30000)return
+ runPending=true
+ api("/api/rundown").then(r=>{
+  if(!r?.at){runError=r?.reason==="shape"?"表格欄位或 ID 不一致":"試算表暫時無法讀取";return}
+  runSheet=r;runError=""
+ }).catch(()=>{runError="同步失敗"}).finally(()=>{
+  runAt=Date.now();runPending=false
+  if(person&&modal.open&&dlgNow.startsWith("activity:"))refreshSoon()
+ })
+}
+setInterval(()=>{if(!document.hidden&&modal.open&&dlgNow.startsWith("activity:"))syncDetail()},5000)
+function dutyRows(raw){
+ const rows=[]
+ for(const line of raw.split(/[；;\n]+/).map(x=>x.trim()).filter(Boolean)){
+  const pair=/^([^：:]{1,80})[：:](.*)$/.exec(line)
+  if(!pair||/^\d+$/.test(pair[1])){
+   rows.push({who:"",what:line,mine:false});continue
+  }
+  const who=pair[1].trim(),what=pair[2].trim()
+  const ids=who.replace(/姿頤/g,"資頤").replace(/啟瑋/g,"啓瑋")
+  const mine=namesIn(ids).includes(person.name)||ids.includes("工作人員")&&person.kind!=="couple"
+  rows.push({who,what,mine})
+ }
+ return rows
+}
 function actDetail(id){
- const a=act(id);if(!a)return;
- const us=aTasks(id).flatMap(units),mine=us.filter(mineUnit),others=us.filter(u=>!mineUnit(u)),over=state.completed.includes(id);
- const rs=D.resources.filter(r=>(r.activities?.includes(id)||aTasks(id).some(t=>t.resources?.includes(r.id)))&&(person.admin||namesIn(r.owner||"").includes(person.name)));
- const res=rs.length?fold("res","會用到的東西",rs.length,rs.map(r=>rowlink(r.name,"","resource:"+r.id,{cls:"plain"})).join("")):"";
- const top='<p class="muted">'+esc(a.phase)+' · '+fmt(fstart(a))+'–'+fmt(fend(a))+(over?" · 已結束":"")+'</p>';
- const games=id==="D08"&&(person.admin||person.name==="婕儀")?btn("開啟逐桌遊戲","page:tables","fullwidth"):"";
- if(person.admin){modalOpen(a.name,top+'<p style="margin-top:8px">'+esc(a.description)+'</p>'+(over?"":'<div class="row wrap" style="margin-top:12px">'+btn("調整時間","delay:"+id,"slim")+'</div>')+(mine.length?panel("你要做的",mine.map(u=>unitRow(u,true)).join("")):"")+(others.length?panel("大家要做的",others.map(u=>unitRow(u,true)).join("")):"")+games+res+'<p class="muted" style="margin-top:14px">出狀況時：'+esc(a.fallback||"依現場狀況協調")+'</p>');return}
- modalOpen(a.name,top+'<section class="mybox"><h2>'+(mine.length?"你要做的":"這一段沒有你的工作")+'</h2>'+(mine.length?mine.map(u=>unitRow(u)).join(""):'<p>'+esc(a.description)+'</p>')+'</section>'+games+(others.length?fold("others","其他人的分工",others.length,others.map(u=>'<div class="other"><b>'+esc(u.names.join("、"))+'</b><span>'+esc(u.title)+(u.done?"（已完成）":"")+'</span></div>').join("")):"")+res)}
+ const a=act(id);if(!a)return
+ syncDetail()
+ const sheet=runSheet?.activities[id]||a
+ const duties=dutyRows(sheet.people||"")
+ const row=d=>'<div class="rd-duty">'+(d.who?'<strong>'+esc(d.who)+'</strong>':'')+'<span>'+esc(d.what)+'</span></div>'
+ const mine=duties.filter(d=>d.mine),others=duties.filter(d=>!d.mine)
+ const over=state.completed.includes(id)
+ const rs=D.resources.filter(r=>(r.activities?.includes(id)||aTasks(id).some(t=>t.resources?.includes(r.id)))&&(person.admin||namesIn(r.owner||"").includes(person.name)))
+ const res=rs.length?fold("res","會用到的東西",rs.length,rs.map(r=>rowlink(r.name,"","resource:"+r.id,{cls:"plain"})).join("")):""
+ const perTable=D.tasks.filter(t=>t.activity===id&&t.scope==="每桌")
+ const gameNotes=perTable.length?fold("table-notes","逐桌確認與提醒",perTable.length,perTable.map(t=>'<p class="other">'+esc((runSheet?.tasks[t.id]||t).name)+'</p>').join("")):""
+ const games=id==="D08"&&(person.admin||person.name==="婕儀")?btn("開啟逐桌遊戲","page:tables","fullwidth"):""
+ const top=(state.schedulePins?.[id]&&(fstart(a)!==a.start||fend(a)!==a.end)?'<small class="muted">原訂 '+fmt(a.start)+'–'+fmt(a.end)+' · 以下為現場時間</small>':'')+'<div class="row spread"><p class="muted">'+esc(a.phase)+' · '+fmt(fstart(a))+'–'+fmt(fend(a))+(over?" · 已結束":"")+'</p>'+(person.admin&&!over?btn("調整時間","delay:"+id,"slim"):"")+'</div>'
+ const us=aTasks(id).flatMap(units)
+ const checks=us.filter(u=>u.t.type==="勾選"&&!isExtra(u.t))
+ const reminders=us.filter(u=>!isExtra(u.t)&&u.t.type!=="勾選"&&(person.admin||mineUnit(u)))
+ const extras=us.filter(u=>isExtra(u.t))
+ function renderUnit(u){
+  const info=runSheet?.tasks[u.t.id]
+  const unit=info?{...u,title:info.name,t:{...u.t,...info,sheetDetail:true}}:u
+  return unitRow(unit,true)
+ }
+ const section=(title,arr)=>arr.length?panel(title,arr.map(renderUnit).join("")):""
+ const status=!navigator.onLine?"離線":runError
+ const note=status?status+(runSheet?" · 顯示上次同步":" · 顯示內建資料"):runSheet?"已同步試算表 · "+new Date(runSheet.at).toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false,hour:"2-digit",minute:"2-digit"}):net.demo?"示範資料":"正在同步試算表…"
+ const prep=a.prep?'<section><h3>提前準備／提醒</h3><p class="rd-desc">'+esc(a.prep)+'</p></section>':""
+ const info='<div class="rd-detail"><section><h3>活動說明</h3><p class="rd-desc">'+esc(sheet.description||"尚未填寫說明")+'</p></section><section class="rd-mine"><h3>我的分工</h3>'+(mine.map(row).join("")||'<p class="muted">這一段沒有指定你的分工</p>')+'</section>'+prep+(others.length?'<section><h3>其他人的分工</h3>'+others.map(row).join("")+'</section>':"")+'</div>'
+ const taskList=section("現場確認",checks.filter(u=>person.admin||mineUnit(u)))+
+ (!person.admin&&checks.some(u=>!mineUnit(u))?fold("teamchecks","其他人的確認事項",checks.filter(u=>!mineUnit(u)).length,checks.filter(u=>!mineUnit(u)).map(renderUnit).join("")):"")+
+ (reminders.length?fold("reminders","工作提醒",reminders.length,reminders.map(renderUnit).join("")):"")+section("臨時交辦",extras)
+ modalOpen(a.name,top+info+taskList+gameNotes+games+res+(person.admin&&a.fallback?'<p class="muted">出狀況時：'+esc(a.fallback)+'</p>':"")+'<p class="rd-source muted">'+esc(note)+'</p>')
+}

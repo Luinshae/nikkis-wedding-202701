@@ -48,7 +48,7 @@ const shell = await build({
   globalName: "FamilyPage_", platform: "neutral", target: "es2020",
   write: false, minify: true, charset: "utf8",
 });
-const wrappers = `\nfunction doGet(e) { return FamilyPage_.page(); }
+const wrappers = `\nfunction doGet(e) { return e && e.parameter && e.parameter.view==="guess" ? HtmlService.createHtmlOutputFromFile("Guess").setTitle("饅頭王抓周記").addMetaTag("viewport","width=device-width,initial-scale=1,viewport-fit=cover") : FamilyPage_.page(); }
 function familyRpc(request) { return familyRuntime_().rpc(request); }
 function setupFamilyEvent_() { return familyRuntime_().setup(); }
 function createOwnerInvite_() { return familyRuntime_().ownerInvite(); }
@@ -64,6 +64,7 @@ await writeFile("gas-dist/Code.gs", shell.outputFiles[0].text +
   "\nvar FamilyRuntime_; function familyRuntime_(){ if(!FamilyRuntime_){\n" +
   server.outputFiles[0].text + "\nFamilyRuntime_=FamilyEvent_;} return FamilyRuntime_;}\n" + wrappers);
 await buildLive();
+await cp("src/prediction/Guess.html","gas-dist/Guess.html");
 await cp("gas/appsscript.json", "gas-dist/appsscript.json");
 console.log(
   "GAS 建置完成：gas-dist/Code.gs、Index.html、appsscript.json",

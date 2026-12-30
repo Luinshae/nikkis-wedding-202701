@@ -1,0 +1,3 @@
+// Only the isolated fixture uses display aliases. Never rewrite records or exports.
+const demoLabels=new Map(Object.entries({"陳示範1": "陳雨晴", "鄭示範9": "鄭雅芳", "李示範17": "李文哲", "林示範2": "林佳穎", "周示範10": "周明軒", "黃示範18": "黃思妤", "張示範3": "張志豪", "郭示範11": "郭佩珊", "許示範19": "許家豪", "王示範4": "黃美玲", "何示範12": "朱子涵", "吳示範20": "陳怡君", "李示範5": "王品妍", "陳示範13": "吳正宏", "鄭示範21": "蔡明哲", "黃示範6": "江欣怡", "林示範14": "林子安", "周示範22": "趙佳蓉", "許示範7": "沈安琪", "張示範15": "梁家銘", "郭示範23": "何心怡", "吳示範8": "李嘉恩", "王示範16": "蘇文傑", "何示範24": "鄭凱文"}));
+export function guestLabel(g:{id:string,name:string,group?:string}){return /^demo-\d+$/.test(g.id)&&/^示範分組\d+$/.test(g.group||"")?(demoLabels.get(g.name)||g.name):g.name}

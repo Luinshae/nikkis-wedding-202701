@@ -1,5 +1,6 @@
 import { assert, AppError, type State } from "../shared/model.js";
-import { alignLateStart, fend, canReadGuests, fmt, nowMinute } from "../shared/rules.js";
+import {readRundown,type Plan} from "./rundown.js";
+import { retainTimes, alignLateStart, fend, canReadGuests, fmt, nowMinute } from "../shared/rules.js";
 import {
   applyCommand,
   requiredVersions,
@@ -24,8 +25,9 @@ export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 export function migrate(raw: string): Envelope {
   const env = JSON.parse(raw.replace(/姿頤/g, "資頤")) as Envelope, s = env.state;
   const active=seed.activities.find(x=>x.id===s.current);
-  if(active && s.started && !s.completed.includes(active.id) && s.actualStarts[active.id]!=null && fend(s,active)===s.actualStarts[active.id] && active.end>active.start)
+  if(active && !s.schedulePins?.[active.id] && s.started && !s.completed.includes(active.id) && s.actualStarts[active.id]!=null && fend(s,active)===s.actualStarts[active.id] && active.end>active.start)
     alignLateStart(seed,s,active,s.actualStarts[active.id],true);
+  retainTimes(s,seed.activities);
   s.unitDone ??= {};
   s.tableNames ??= {};
   for (const p of seed.people)
@@ -128,6 +130,12 @@ export function locked<T>(fn: () => T): T {
 // a bounded durable login journal. Login bursts do not create one Drive file per
 // person. Every business write folds the journal into the next snapshot and
 // clears it in the SAME pointer replacement. Readers can never mix generations.
+function loadPlan(){
+ const sheet=readRundown(),plan:Plan|null=sheet.plan;
+ const warning=sheet.at?"":(sheet.reason==="shape"?"試算表格式或時間有誤":"試算表讀取失敗")+(plan?"，沿用上次排程":"，使用內建排程");
+ const version=parseInt(digest(JSON.stringify([plan,warning])).slice(0,12),16);
+ return {version,warning,data:{...seed,activities:seed.activities.map(a=>({...a,...plan?.[a.id]}))}}
+}
 export class GasStore {
   env: Envelope;
   pointer: string;
@@ -229,7 +237,10 @@ export class GasStore {
     );
     return { ...s, person: this.actor(s.person) };
   }
+  private loadedPlan?: ReturnType<typeof loadPlan>;
+  schedule(){return this.loadedPlan??=loadPlan()}
   snapshot(name: string) {
+    const plan=this.schedule();
     const s = this.read(),
       p = this.actor(name);
     // 臨時交辦會廣播給所有人並顯示完成狀況，所以每個人都收得到內容。
@@ -260,7 +271,7 @@ export class GasStore {
       if(t.scope==='每桌'||s.completed.includes(t.activity))continue;
       const extra=s.extra.find(x=>x.id===t.id);
       if(extra ? !extra.assignees.includes(name) : !taskRecipients(s,t).includes(name))continue;
-      const minute=reminderMinute(s,t);
+      const minute=reminderMinute(s,t,plan.data);
       if(minute!==null)times[t.id]=minute;
     }
     return {
@@ -268,7 +279,8 @@ export class GasStore {
       dashboard: {times,alerts:[]},
       person: me,
       data: {
-        activities: seed.activities,
+        activities: plan.data.activities,
+        planVersion:plan.version,planWarning:plan.warning,
         tasks: seed.tasks,
         resources: seed.resources.map((r) => ({
           ...r,
@@ -302,9 +314,12 @@ export class GasStore {
       );
       return { revision: receipt.revision, duplicate: true };
     }
+    const plan=this.schedule();
+    if(c.type.startsWith("activity.")&&c.expected.sheet!=null&&c.expected.sheet!==plan.version)
+      assert(false,409,"試算表已更新，請重新核對時間。","CONFLICT");
     const original = this.env.state,
       s = clone(original),
-      result = applyCommand(s, p, c, this.mode, new Date(), true);
+      result = applyCommand(s, p, c, this.mode, new Date(), true,plan.data);
     if (!result.skipVersion)
       for (const key of requiredVersions(c))
         assert(

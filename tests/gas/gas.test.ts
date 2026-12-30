@@ -570,3 +570,171 @@ test("personal codes isolate identities and preserve existing invite sessions",(
     assert(session("a").ok&&session("d").ok);
   }finally{f.close();}
 });
+
+test('V16 private check-in and isolated unordered prediction',()=>{
+ const f=fixture()
+ try{
+  assert.ok(f.api('/api/commands',{...command(f,'guest.import','',{guests:[{id:'qa',name:'隔離訪客',table:1,session:'午宴'}]}),expected:{guestlist:0}}).ok)
+  const op='/api/prediction'
+  const staff={id:'qa',version:0,amount:321}
+  for(const name of ['資頤','靖翔','KOKO']){
+   const credential=randomUUID().replaceAll('-','').repeat(2)
+   const code=f.api('/api/invites',{name}).result.value
+   assert.ok(f.api('/api/auth/invite',{code,credential}).ok)
+   assert.equal(f.api(op,{id:'qa'},credential).ok,name==='資頤')
+  }
+  assert.equal(f.api(op,staff,'').ok,false)
+  assert.equal(f.api(op,{...staff,amount:-1}).ok,false)
+  const r=f.api(op,staff).result
+  const ticket=r.url.split('#ticket=')[1]
+  assert.equal(r.amount,321)
+  assert.equal(f.api(op,staff).status,409)
+  const guess=(body:any)=>f.rt.call({path:'/api/guess',method:'POST',body})
+  assert.deepEqual(guess({ticket}).result,{name:'隔離訪客',picks:null})
+  for(const body of [{ticket:'0'.repeat(96)},{ticket,amount:1},...[[],[2,1],[1,1,2],[1,2,12],[1,2,3,4]].map(picks=>({ticket,picks}))])assert.equal(guess(body).ok,false)
+  for(const picks of [[8,1,2],[1,2,8],[6,5,3]])assert.deepEqual(guess({ticket,picks}).result,{name:'隔離訪客',picks:[1,2,8]})
+  const updated=f.api(op,{...staff,amount:500,version:1}).result
+  assert.equal(updated.url,r.url)
+  const rotated=f.api(op,{...staff,version:2,rotate:true}).result
+  assert.equal(guess({ticket}).ok,false)
+  assert.deepEqual(guess({ticket:rotated.url.split('#ticket=')[1]}).result.picks,[1,2,8])
+  assert.ok(!JSON.stringify(f.api('/api/bootstrap')).includes(ticket))
+ }finally{f.close()}
+})
+
+test("rundown is an authenticated display overlay and rejects invalid joins",()=>{
+ const f=fixture()
+ try{
+  const a=[["活動ID","","預計開始","預計結束","活動／橋段","","原表活動安排","現場分工","提前準備／提醒"],...seed.activities.map(x=>[x.id,"","07:00","07:30",x.name,"","說明"+x.id,"姵吟：梳化","準備"])]
+  const t=[["項目ID","活動ID","","","操作類型","確認項目／工作提醒","","","","","","","完成判準／工作內容","異常處理／備案"],...seed.tasks.map(x=>[x.id,x.activity,"","",x.type,"項目"+x.id])]
+  let reads=0
+  f.rt.properties.setProperty('FAMILY_RUNDOWN_SHEET_ID','fixture')
+  f.rt.context.Sheets={Spreadsheets:{Values:{batchGet:()=>{reads++;return {valueRanges:[{values:a},{values:t}]}}}}}
+  const path="/api/rundown"
+  assert.equal(f.api(path,undefined,"").status,401)
+  assert.equal(reads,0)
+  const before=JSON.stringify(f.rt.head())
+  const first=f.api(path).result
+  assert.equal(first.activities.P02.description,"說明P02")
+  assert.equal(first.tasks["P06-C01"].name,"項目P06-C01")
+  assert.equal(Object.keys(first.tasks).length,78)
+  f.api(path);assert.equal(reads,1)
+  a[2][6]="更正";f.rt.clearCache()
+  assert.equal(f.api(path).result.activities.P02.description,"更正")
+  for(const [row,i] of [[a[0],6],[a[1],0],[t[1],1],[t[1],4]] as const){
+    const was=row[i];row[i]=i===0?a[2][0]:"錯誤";f.rt.clearCache()
+    assert.equal(f.api(path).result.reason,"shape");row[i]=was
+  }
+  f.rt.clearCache();delete f.rt.context.Sheets
+  assert.equal(f.api(path).result.reason,"read")
+  assert.equal(JSON.stringify(f.rt.head()),before)
+ }finally{f.close()}
+})
+
+test("Sheet-only refresh, reminder recalculation, stale edit protection and durable on-site time",()=>{
+ const f=fixture()
+ try{
+  const hh=(v:number)=>String(Math.floor(v/60)).padStart(2,"0")+":"+String(v%60).padStart(2,"0")
+  const a=[["活動ID","","預計開始","預計結束","活動／橋段","","原表活動安排","現場分工","提前準備／提醒"],...seed.activities.map(x=>[x.id,"",hh(x.start),hh(x.end),x.name,"",x.description,x.people,x.prep])]
+  const tasks=[["項目ID","活動ID","","","操作類型","確認項目／工作提醒","","","","","","","完成判準／工作內容","異常處理／備案"],...seed.tasks.map(x=>[x.id,x.activity,"","",x.type,x.name])]
+  f.rt.properties.setProperty('FAMILY_RUNDOWN_SHEET_ID','fixture')
+  f.rt.context.Sheets={Spreadsheets:{Values:{batchGet:()=>({valueRanges:[{values:a},{values:tasks}]})}}}
+  const e=f.rt.head();e.mode='training';e.state.trainingClock=420;e.state.unitDone['P02-R01@姵吟']={actor:'姵吟',time:'07:00'};f.rt.replace(e)
+  f.rt.clearCache()
+  const get=()=>f.api('/api/state').result
+  const start=get()
+  const row=a.find(x=>x[0]==='L08')!
+  const poll=(s:any)=>f.api('/api/poll',{revision:s.state.revision,planVersion:s.data.planVersion}).result.snapshot
+  assert.equal(poll(start),null)
+  row[2]='12:45';row[3]='13:25';row[4]='抓周測試';row[8]='提前備妥轉播'
+  f.rt.clearCache()
+  const changed=poll(start),item=(s:any)=>s.data.activities.find((x:any)=>x.id==='L08')
+  assert.deepEqual(changed.state,start.state)
+  assert.equal(item(changed).start,765);assert.equal(item(changed).end,805)
+  assert.equal(item(changed).name,row[4]);assert.equal(item(changed).prep,row[8])
+  assert.equal(changed.dashboard.times['L08-C04'],755)
+  const delay=command(f,'activity.delay','L08',{minutes:10})
+  assert.equal(f.api('/api/commands',{...delay,expected:{schedule:0,sheet:start.data.planVersion}}).status,409)
+  const submit=f.api('/api/commands',{...delay,expected:{schedule:0,sheet:changed.data.planVersion}})
+  assert.ok(submit.ok,submit.error)
+  const saved=get();assert.equal(saved.dashboard.times['L08-C04'],765)
+  row[2]='12:55';row[3]='13:40';f.rt.clearCache()
+  const after=poll(saved)
+  assert.equal(item(after).start,775)
+  assert.equal(after.dashboard.times['L08-C04'],765)
+  assert.equal(after.state.schedulePins.L08.end,805)
+  assert.deepEqual(saved.state,after.state)
+  for(const time of ['','12:99','24:00','14:30']){
+   row[2]=time;f.rt.clearCache()
+   const stale=get();assert.ok(stale.data.planWarning)
+   assert.equal(item(stale).start,775);assert.deepEqual(after.state,stale.state)
+  }
+ }finally{f.close()}
+})
+test('V16 draw privacy, freeze, fallback, replay',()=>{
+ const f=fixture()
+ try{
+ const guests=['甲','乙','丙'].map((name,i)=>({name,id:'qa'+i,session:'午宴',table:1}))
+ assert.ok(f.api('/api/commands',{...command(f,'guest.import','',{guests}),expected:{guestlist:0}}).ok)
+ let cashier=''
+ for(const name of ['資頤','靖翔','KOKO','姵吟','啓瑋']){
+ const credential=randomUUID().replaceAll('-','').repeat(2)
+ const code=f.api('/api/invites',{name}).result.value
+ assert.ok(f.api('/api/auth/invite',{code,credential}).ok)
+ if(name==='資頤')cashier=credential
+ for(const path of ['/api/draw','/api/participation'])assert.equal(f.api(path,undefined,credential).ok,['姵吟','啓瑋'].includes(name),name)
+ }
+ const tickets=guests.map(({id})=>{
+ const r=f.api('/api/prediction',{id,amount:100,version:0},cashier).result
+ assert.equal(r.amount,undefined)
+ return r.url.split('#ticket=')[1]
+ })
+ const submit=(i:number,picks:number[])=>f.api('/api/guess',{ticket:tickets[i],picks})
+ assert.ok(submit(0,[3,2,1]).ok&&submit(1,[4,2,1]).ok)
+ assert.deepEqual(f.api('/api/prediction',{id:'qa0'},cashier).result,{unavailable:true})
+ const draw=(action:string,version:number,items?:number[])=>f.api('/api/draw',{session:'午宴',action,version,items})
+ assert.equal(f.api('/api/draw',{action:'close',version:0},cashier).ok,false)
+ assert.equal(draw('close',0).result.total,300)
+ assert.equal(submit(2,[1,2,3]).ok,false)
+ assert.equal(draw('result',1,[1,1,2]).ok,false)
+ assert.equal(draw('result',1,[6,7,8]).result.level,0)
+ assert.equal(draw('draw',2).ok,false)
+ assert.equal(draw('result',2,[1,2,5]).result.eligible.length,2)
+ assert.deepEqual(draw('result',3,[1,2,3]).result.eligible,['qa0'])
+ assert.equal(draw('draw',3).ok,false)
+ assert.equal(draw('draw',4).result.winner,'qa0')
+ assert.equal(draw('draw',5).ok,false)
+ assert.equal(f.api('/api/draw').result.winner,'qa0')
+ }finally{f.close()}
+})
+test('independent meal cutoff and winners, common result protected',()=>{
+ const f=fixture()
+ try{
+ const guests=['甲','乙','丙','丁'].map((name,i)=>({name,id:'m'+i,session:i<2?'午宴':'晚宴',table:1}))
+ assert.ok(f.api('/api/commands',{...command(f,'guest.import','',{guests}),expected:{guestlist:0}}).ok)
+ const tickets=guests.map(({id},i)=>f.api('/api/prediction',{id,version:0,amount:100*(i+1)}).result.url.split('#ticket=')[1])
+ const submit=(i:number,picks:number[])=>f.api('/api/guess',{ticket:tickets[i],picks})
+ const lunch='/api/draw',dinner='/api/drawDinner'
+ const post=(path:string,action:string,items?:number[])=>f.api(path,{action,items,version:f.api(path).result.version,session:path===lunch?'午宴':'晚宴'})
+ assert.ok(submit(0,[1,2,3]).ok)
+ assert.equal(f.api(lunch,{action:'close',version:0}).ok,false)
+ assert.equal(post(lunch,'close').result.total,300)
+ assert.equal(submit(1,[1,2,3]).ok,false)
+ assert.equal(f.api('/api/prediction',{id:'m1',version:1,amount:555}).ok,false)
+ assert.equal(post(lunch,'finalize',[7,8,9]).result.winner,null)
+ assert.equal(post(lunch,'finalize',[3,2,1]).result.winner,'m0')
+ assert.equal(post(lunch,'finalize',[3,2,1]).ok,false)
+ assert.equal(f.api(dinner).result.result,null)
+ assert.ok(submit(2,[1,2,5]).ok)
+ assert.ok(submit(3,[4,5,6]).ok)
+ const r=post(dinner,'close').result
+ assert.deepEqual(r.result,[1,2,3])
+ assert.equal(r.total,700)
+ assert.equal(r.level,2)
+ assert.equal(post(dinner,'result',[4,5,6]).ok,false)
+ assert.equal(post(dinner,'finalize',[4,5,6]).ok,false)
+ assert.equal(post(dinner,'finalize',[1,2,3]).result.winner,'m2')
+ assert.equal(f.api(lunch).result.winner,'m0')
+ assert.equal(f.api('/api/participation').result.length,4)
+ }finally{f.close()}
+})

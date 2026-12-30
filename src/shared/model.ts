@@ -24,6 +24,7 @@ export interface Audit { id: string; who: string; text: string; time: string; at
 export interface Settings { eventDate: string; timezone: 'Asia/Taipei'; venue: string; gameRules: string; gameMinutes: number; confirmed: boolean }
 export interface State {
   revision: number; versions: Record<string,number>; current: string; started: boolean; completed: string[]; hold: boolean;
+  schedulePins?: Record<string,{start:number,end:number}>;
   offsets: Record<string,number>; endOffsets: Record<string,number>; actualStarts: Record<string,number>; actualEnds: Record<string,number>;
   taskState: Record<string,'pending'|'done'|'fallback'|'issue'>; taskNotes: Record<string,Note[]>; overrides: Record<string,string>;
   unitDone: Record<string,Result>; tableNames: Record<string,Record<string,string>>;

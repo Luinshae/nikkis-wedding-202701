@@ -10,7 +10,7 @@ function render(){
  tickClock();
  rememberView();
  if(!practice&&page==="chat")markSeen(casts());if(!practice&&page==="home")markSeen(myAlerts());
- el("mast").innerHTML=appHeader();el("strip").innerHTML=(practice?practiceStrip():"")+stripUI();
+ el("mast").innerHTML=appHeader();el("strip").innerHTML=(D.planWarning&&["home","rundown"].includes(page)?'<div class="note" role="status">'+esc(D.planWarning)+'</div>':"")+(practice?practiceStrip():"")+stripUI();
  const counts={chat:unreadCasts().length,home:myAlerts().length};
  el("mobile").innerHTML=navItems().map(([p,i,n])=>btn(ic(i)+n+(counts[p]?'<span class="nav-count" aria-label="'+counts[p]+' 則未讀">'+counts[p]+'</span>':""),"page:"+p,page===p?"active":"",page===p?'aria-current="page"':"")).join("");
  const logs=()=>'<div class="list">'+(state.logs.slice(0,300).map(l=>'<div class="lineitem"><div class="grow">'+esc(l.text)+'<br><small>'+esc(l.who+" · "+l.time)+'</small></div></div>').join("")||'<div class="empty">尚無操作紀錄</div>')+'</div>';
@@ -32,7 +32,7 @@ function goTo(p,top=false){if(p!==page){trail.push(place());trail=trail.slice(-3
 
 /* ---------- 返回：記住走過的頁面和彈出視窗 ---------- */
 let trail=[],dlgTrail=[],dlgNow="";
-const DLG=["laterplan","flowmenu","rehearse","activity","resource","issue","prep","delay","menu","seat","moveguest","announce","newissue","newtask","confirmcomplete","report","assign","extraassign","day","people","invite","access","accessask","importguests","editresource","castmore","uncast","logout"];
+const DLG=["prediction","drawpanel","drawpractice","laterplan","flowmenu","rehearse","activity","resource","issue","prep","delay","menu","seat","moveguest","announce","newissue","newtask","confirmcomplete","report","assign","extraassign","day","people","invite","access","accessask","importguests","editresource","castmore","uncast","logout"];
 const placeName=p=>PAGE_TITLE[p.page]||"現在";
 const place=()=>({page});
 function goBack(){const p=trail.pop();if(!p)return;page=p.page;navDir=-1;render()}

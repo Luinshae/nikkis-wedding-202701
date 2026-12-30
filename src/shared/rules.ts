@@ -5,8 +5,17 @@ export const canMoveGuests=(p:Person)=>!!(p.admin||p.guestRead);
 export const canWriteGuests=(p:Person)=>!!(p.admin||p.checkin);
 export const canTask=(s:State,p:Person,t:Task)=>!!p.admin||(s.overrides[t.id]||t.reporter)===p.name;
 export const resolved=(s:State,t:Task)=>['done','fallback'].includes(s.taskState[t.id]);
-export const fstart=(s:State,a:Activity)=>s.actualStarts[a.id]??(a.start+(s.offsets[a.id]||0));
-export const fend=(s:State,a:Activity)=>s.actualEnds[a.id]??(a.end+(s.offsets[a.id]||0)+(s.endOffsets[a.id]||0));
+export const basis=(s:State,a:Activity)=>s.schedulePins?.[a.id]??a;
+export function retainTimes(s:State,activities:Activity[],manual=""){
+ for(const a of activities){
+  const id=a.id;
+  if(id===manual||s.actualStarts[id]!=null||s.actualEnds[id]!=null||s.completed.includes(id)||s.offsets[id]||s.endOffsets[id]){
+   (s.schedulePins??={})[id]??={start:a.start,end:a.end};
+  }
+ }
+}
+export const fstart=(s:State,a:Activity)=>s.actualStarts[a.id]??(basis(s,a).start+(s.offsets[a.id]||0));
+export const fend=(s:State,a:Activity)=>s.actualEnds[a.id]??(basis(s,a).end+(s.offsets[a.id]||0)+(s.endOffsets[a.id]||0));
 export const fmt=(v:number)=>{const m=((v%1440)+1440)%1440;return (v>=1440?"次日 ":"")+`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
 export function nowMinute(s:State,mode:string,at:Date=new Date()):number {
   if(mode==='training')return s.trainingClock;
@@ -25,7 +34,7 @@ export function planDelay(data:Seed,s:State,id:string,d:number,clock:number){
     if(x.id!==id&&x.phase==='上午準備')continue;
     if(x.id===id){shifts.push({id:x.id,ds:running?0:d,de:d});lastEnd=fend(s,x)+d;continue;}
     let delta=d;
-    if(lastEnd!=null){const prev=data.activities[data.activities.indexOf(x)-1];delta=lastEnd+Math.max(0,x.start-prev.end)-fstart(s,x);}
+    if(lastEnd!=null){const prev=data.activities[data.activities.indexOf(x)-1];delta=lastEnd+Math.max(0,basis(s,x).start-basis(s,prev).end)-fstart(s,x);}
     if(x.id==='D01'&&id!=='D01'&&fstart(s,x)+delta<x.start)delta=x.start-fstart(s,x);
     shifts.push({id:x.id,ds:delta,de:delta});lastEnd=fend(s,x)+delta;
   }
@@ -47,7 +56,7 @@ export function taskBucket(data:Seed,s:State,t:Task,clock:number){
 
 // Preserve overlapping activities and the original intervals on late starts.
 export function alignLateStart(data:Seed,s:State,a:Activity,minute:number,legacy=false){
- const planned=a.start+(s.offsets[a.id]||0),delta=minute-planned;
+ const planned=basis(s,a).start+(s.offsets[a.id]||0),delta=minute-planned;
  if(delta<=0||(!legacy&&a.id!==data.activities[0].id&&minute<fend(s,a)))return;
  if(legacy)s.endOffsets[a.id]=0;
  for(const x of data.activities.slice(data.activities.indexOf(a))){

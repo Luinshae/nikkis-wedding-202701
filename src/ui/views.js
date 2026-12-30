@@ -1,6 +1,3 @@
-// Only the isolated fixture uses display aliases. Never rewrite records or exports.
-const demoLabels=new Map(Object.entries({"陳示範1": "陳雨晴", "鄭示範9": "鄭雅芳", "李示範17": "李文哲", "林示範2": "林佳穎", "周示範10": "周明軒", "黃示範18": "黃思妤", "張示範3": "張志豪", "郭示範11": "郭佩珊", "許示範19": "許家豪", "王示範4": "黃美玲", "何示範12": "朱子涵", "吳示範20": "陳怡君", "李示範5": "王品妍", "陳示範13": "吳正宏", "鄭示範21": "蔡明哲", "黃示範6": "江欣怡", "林示範14": "林子安", "周示範22": "趙佳蓉", "許示範7": "沈安琪", "張示範15": "梁家銘", "郭示範23": "何心怡", "吳示範8": "李嘉恩", "王示範16": "蘇文傑", "何示範24": "鄭凱文"}));
-function guestLabel(g){return /^demo-\d+$/.test(g.id)&&/^示範分組\d+$/.test(g.group||"")?(demoLabels.get(g.name)||g.name):g.name}
 /* ---------- 廣播：所有人都能發、所有人都看得到 ---------- */
 // 有指定對象的訊息（換人負責、異常分派）只提醒相關人員，不放進廣播。「看過了」只記在這支手機。
 let seenIds=new Set();
@@ -82,12 +79,12 @@ function guestRow(g,at=true){const c=cakeText(g),s=seatFull(g.seat,g.session);co
  const id=g.id,edit=guestEdit===(g.arrived?"undo:":"review:")+id&&writeGuest();
  if(pendingUndo(id))return info+'<span role="status" class="muted">'+(net.online?"取消中…":"取消待同步")+'</span></div>';
  const check=g.arrived?toolIcon("undo","取消報到","guestundo:"+id):toolIcon("check",g.cake?"報到並給餅":"確認報到","guestcheck:"+id);
- const buttons=(writeGuest()?check:"")+(canMove()?toolIcon("move","換桌","moveguest:"+id):"");
- const controls=(!writeGuest()&&!g.arrived?chip("未到","gray"):"")+(buttons?'<div role="group" aria-label="'+esc(guestLabel(g))+'" class="guest-pill'+(writeGuest()&&canMove()?" pair":"")+'">'+buttons+'</div>':"");
+ const buttons=(writeGuest()?check:"")+(writeGuest()&&!net.demo?toolIcon("qr","抓周預測","prediction:"+id):"")+(canMove()?toolIcon("move","換桌","moveguest:"+id):"");
+ const controls=(!writeGuest()&&!g.arrived?chip("未到","gray"):"")+(buttons?'<div role="group" aria-label="'+esc(guestLabel(g))+'" class="guest-pill'+(writeGuest()&&canMove()&&net.demo?" pair":"")+'">'+buttons+'</div>':"");
  const extra=!edit?"":'<div class="guest-review">'+(g.arrived?
  '<div>選擇原因後取消報到。'+(g.cake?'喜餅 '+g.cake+' 份也會改回未給。':'')+'</div>'+btn("誤按報到","confirmundo:"+id)+btn("賓客未到","absentundo:"+id):
  '<div>'+(g.rsvp?'名單標示「'+esc(g.rsvp)+'」。':'')+(!g.seat?'尚未安排座位。':'')+(g.session==="午宴"&&g.cake==null?'喜餅未註明，請先詢問新人。':'')+'</div>'+btn("仍要報到","acceptguest:"+id,"primary"))+btn("返回","guestcancel","ghost")+'</div>';
- return info.replace('</b>','</b>'+(g.arrived?chip("已到"):""))+controls+extra+'</div>'}
+ return info.replace('</b>','</b>'+(g.arrived?chip("已到"):"")+(drawManager()?'<small class="pred-state" data-gid="'+esc(id)+'">'+(drawFlags?.get(id)||'')+'</small>':""))+controls+extra+'</div>'}
 
 function guestList(){
  const q=guestQuery.trim().toLowerCase();
@@ -109,9 +106,10 @@ function guestJump(list){
  scroll.scrollTop+=elTo.getBoundingClientRect().top-scroll.getBoundingClientRect().top-66;
 }
 function guests(){
+ if(drawManager())requestDrawFlags()
  if(!state.guests.length)return '<div class="empty">還沒有賓客名單</div>'+(person.admin?btn("匯入賓客名單","importguests","primary fullwidth"):"");
  const session=state.guests.filter(g=>g.session===guestSession),all=session.filter(expected),yes=all.filter(g=>g.arrived),sum=l=>l.reduce((n,g)=>n+(g.cake||0),0),absent=session.filter(g=>g.cake&&!expected(g)),loose=all.filter(g=>!g.seat);
- return tabs(["午宴","晚宴"],guestSession,"session","選擇場次")+'<div class="swap"><div class="guest-search"><input id="guestSearch" type="search" placeholder="搜尋姓名、桌名或邀請人" value="'+esc(guestQuery)+'" autocomplete="off" aria-label="搜尋姓名、桌名或邀請人"></div><div class="guest-nums"><span>到場 <b>'+yes.length+'／'+all.length+'</b></span>'+(guestSession==="午宴"?'<span>喜餅已給 <b>'+sum(yes)+'／'+sum(all)+'</b></span>':"")+'</div><div id="guestRows">'+guestList()+'</div>'
+ return tabs(["午宴","晚宴"],guestSession,"session","選擇場次")+'<div class="swap"><div class="guest-search"><input id="guestSearch" type="search" placeholder="搜尋姓名、桌名或邀請人" value="'+esc(guestQuery)+'" autocomplete="off" aria-label="搜尋姓名、桌名或邀請人"></div><div class="guest-nums '+(drawManager()?'has-pred':'')+'"><span>到場 <b>'+yes.length+'／'+all.length+'</b></span>'+(guestSession==="午宴"?'<span>喜餅已給 <b>'+sum(yes)+'／'+sum(all)+'</b></span>':"")+(drawManager()?btn('已預測 <b id="predCount">'+predCount()+'</b>',"drawpanel","pred-count",'aria-label="已預測，開啟抓周控管"'):"")+'</div><div id="guestRows">'+guestList()+'</div>'
   +(loose.length?fold("loose","還沒安排座位",loose.length,loose.map(g=>guestRow(g)).join("")):"")
   +(absent.length?fold("absent","不出席 · 預留喜餅",absent.length+" 人 · "+sum(absent)+" 份",absent.map(g=>'<div class="lineitem"><div class="grow">'+esc(guestLabel(g))+(g.group&&g.group!=="模擬組"?'<br><small>'+esc(g.group)+'</small>':"")+'</div><span class="cake">'+g.cake+' 份</span></div>').join("")):"")
   +'</div>'}

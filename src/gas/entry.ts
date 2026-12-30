@@ -1,3 +1,5 @@
+import {readRundown} from "./rundown.js";
+import {staffPrediction,guestPrediction,drawControl} from "./prediction.js";
 import { z, ZodError } from "zod";
 import { AppError, assert } from "../shared/model.js";
 import { nowMinute, planDelay } from "../shared/rules.js";
@@ -66,6 +68,7 @@ export function rpc(input: unknown) {
         },
       };
     const body = req.body;
+    if(path==="/api/guess" && method==="POST")return {ok:true,result:guestPrediction(body)};
     if(path==="/api/auth/personal" && method==="POST"){
       const d=z.object({code:z.string().regex(/^[a-f0-9]{24}$/),credential:z.string().regex(/^[a-f0-9]{64}$/),remember:z.boolean()}).strict().parse(body);
       return {ok:true,result:locked(()=>{
@@ -115,6 +118,10 @@ export function rpc(input: unknown) {
       const store = new GasStore(),
         session = store.authenticate(req.token),
         name = session.person.name;
+      if(path==="/api/rundown" && method==="GET")return readRundown();
+      if(path==="/api/participation"&&method==="GET")return (["午宴","晚宴"] as const).flatMap(m=>drawControl(store,session.person,undefined,m).rows).map(r=>({id:r.id,done:!!r.picks}));
+      if((path==="/api/draw"||path==="/api/drawDinner") && (method==="GET"||method==="POST"))return drawControl(store,session.person,method==="GET"?undefined:body,path==="/api/drawDinner"?"晚宴":"午宴");
+      if(path==="/api/prediction" && method==="POST")return staffPrediction(store,session.person,body,runtimeUrl());
       const admin = () =>
         assert(session.person.admin, 403, "此操作僅限管理者。", "FORBIDDEN");
       if (path === "/api/bootstrap" && method === "GET")
@@ -130,15 +137,13 @@ export function rpc(input: unknown) {
       if (path === "/api/state" && method === "GET")
         return store.snapshot(name);
       if (path === "/api/poll" && method === "POST") {
-        const revision = z
-          .object({ revision: z.number().int() })
-          .parse(body).revision;
+        const {revision,planVersion}=z.object({revision:z.number().int(),planVersion:z.number().optional()}).parse(body);
         return {
           revision: store.env.state.revision,
           serverTime: new Date().toISOString(),
           clock: nowMinute(store.env.state, store.mode),
           snapshot:
-            revision !== store.env.state.revision ? store.snapshot(name) : null,
+            revision !== store.env.state.revision || (planVersion!==undefined&&planVersion!==store.schedule().version) ? store.snapshot(name) : null,
         };
       }
       if (path === "/api/auth/logout" && method === "POST") {
@@ -166,7 +171,7 @@ export function rpc(input: unknown) {
           .parse(body);
         return {
           shifts: planDelay(
-            seed,
+            store.schedule().data,
             store.env.state,
             d.id,
             d.minutes,
@@ -210,7 +215,7 @@ export function rpc(input: unknown) {
           schema: 1,
           mode: store.mode,
           exportedAt: new Date().toISOString(),
-          data: seed,
+          data: store.schedule().data,
           state,
         };
       }

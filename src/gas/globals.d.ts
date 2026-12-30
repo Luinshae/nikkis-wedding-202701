@@ -7,3 +7,4 @@ declare const HtmlService: any;
 declare const ScriptApp: any;
 declare const Logger: any;
 declare const Session: any;
+declare const Sheets: any;

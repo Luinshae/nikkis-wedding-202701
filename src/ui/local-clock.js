@@ -12,7 +12,7 @@ function setupPractice(){
  if(!practice)practiceSeen=seenIds;
  practice=true;seenIds=new Set();retry=null;
  state=copy(base.state);
- Object.assign(state,{current:D.activities[0].id,started:false,completed:[],hold:false,offsets:{},endOffsets:{},actualStarts:{},actualEnds:{},taskState:{},taskNotes:{},unitDone:{},extra:[],issues:[],messages:[],logs:[],noticeRead:{},seen:{},versions:{}});
+ Object.assign(state,{current:D.activities[0].id,started:false,completed:[],hold:false,schedulePins:{},offsets:{},endOffsets:{},actualStarts:{},actualEnds:{},taskState:{},taskNotes:{},unitDone:{},extra:[],issues:[],messages:[],logs:[],noticeRead:{},seen:{},versions:{}});
  people=state.people;setMinute(420);return true
 }
 function leavePractice(){

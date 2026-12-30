@@ -16,6 +16,8 @@ function allTasks(){return D.tasks.filter(t=>t.scope!=="每桌").map(t=>({...t,r
 function aTasks(id){return allTasks().filter(t=>t.activity===id)}
 function check(t){return isExtra(t)?(extraDone(t)?"done":state.taskState[t.id]==="issue"?"issue":"pending"):state.taskState[t.id]||"pending"}
 function isResolved(t){return check(t)==="done"||check(t)==="fallback"}
+const drawManager=()=>!!person?.admin&&!net.demo&&["小綠","姵吟","啓瑋"].includes(person.name)
+let drawFlags=null
 const writeGuest=()=>canWriteGuests(person),canMove=()=>canMoveGuests(person);
 function metrics(a){const ts=aTasks(a?.id).filter(t=>t.type==="勾選"&&t.when==="開始前"&&t.gate!=="不阻擋");return {done:ts.filter(isResolved).length,total:ts.length,items:ts}}
 function navItems(){return [["home","home","現在"],["rundown","time","流程"],["chat","cast","廣播"],["guests","guest","賓客"]]}
@@ -26,6 +28,7 @@ function roleLabel(p){return p.admin?(p.kind==="couple"?"活動主人・管理�
 function appHeader(){return '<div class="mast-left"><span class="mark" aria-hidden="true">囍</span><div class="brand"><b>'+esc(BRAND.name)+'</b><small>'+esc(BRAND.subtitle)+'</small></div></div><div class="mast-right">'+btn('<span class="who-am"><b>'+esc(person.name)+'</b><small>'+esc(roleLabel(person))+'</small></span>'+face(person.name),"menu","me",'aria-label="'+esc(person.name)+'，開啟選單"')+'</div>'}
 function toolIcon(kind,label,action,cls=""){
  const paths={
+ qr:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v4m-6 3h6"/>',
  check:'<circle cx="9" cy="7" r="3.4"/><path d="M2 20v-1a6 6 0 0 1 6-6h2q2 0 3 1m1-4 2.5 2.5L22 7"/>',
  move:'<path d="M3 8h17l-4-4M21 16H4l4 4"/>',
  undo:'<path d="M4 9h10a5 5 0 0 1 0 10M9 4l-5 5 5 5"/>',

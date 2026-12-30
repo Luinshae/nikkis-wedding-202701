@@ -120,6 +120,7 @@ export function runtime(directory, options = {}) {
     return getFolder(id);
   };
   const properties = {
+    getProperties:()=>({...disk.properties}),
     getProperty: (k) => disk.properties[k] || null,
     setProperty(k, v) {
       if (k === "FAMILY_HEAD" && failBeforePointer) {

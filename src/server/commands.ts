@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { assert, type ExtraTask, type Person, type State, type Message, type Task } from '../shared/model.js';
-import { alignLateStart, canTask, canMoveGuests, canWriteGuests, fstart, fend, fmt, nowMinute, planDelay, resolved } from '../shared/rules.js';
-import { seed } from './seed.js';
+import { retainTimes, alignLateStart, canTask, canMoveGuests, canWriteGuests, fstart, fend, fmt, nowMinute, planDelay, resolved } from '../shared/rules.js';
+import { seed, seed as defaultSeed } from './seed.js';
 import { unitsOf, earlyAllowed, canTick, type Unit } from '../shared/units.js';
 import { SEATS, isSeat, seatPos } from '../shared/seats.js';
 
@@ -73,7 +73,7 @@ export function requiredVersions(c:Command){
   if(t==='training.clock')return ['clock'];
   return [];
 }
-export function applyCommand(s:State,p:Person,c:Command,mode:string,at=new Date(),gasNotices=false) {
+export function applyCommand(s:State,p:Person,c:Command,mode:string,at=new Date(),gasNotices=false,seed=defaultSeed) {
   // Discriminated schemas reject untrusted payloads before any state change.
   const d=schemas[c.type].parse(c.data) as Record<string,any>;
   const clock=nowMinute(s,mode,at),time=fmt(clock),iso=at.toISOString(),changed=new Set<string>();
@@ -233,6 +233,7 @@ export function applyCommand(s:State,p:Person,c:Command,mode:string,at=new Date(
     case 'settings.update':{admin();s.settings={...s.settings,...d};description='更新活動設定';changed.add('settings');changed.add('schedule');break;}
     case 'training.clock':{admin();assert(mode==='training',403,'正式環境沒有演練時鐘。');s.trainingClock=d.minute;description='設定演練時鐘 '+fmt(d.minute);changed.add('clock');break;}
   }
+  if(c.type.startsWith('activity.'))retainTimes(s,seed.activities,c.type==='activity.delay'?c.target:'');
   if(!['chat.read','notice.read'].includes(c.type)&&!(skipVersion&&changed.size===0))s.logs.unshift({id:randomUUID(),who:p.name,text:description,time,at:iso,type:c.type,target:c.target});
   for(const key of changed)s.versions[key]=(s.versions[key]||0)+1;
   return {changed:[...changed],skipVersion,description};

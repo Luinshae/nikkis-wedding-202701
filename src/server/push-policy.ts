@@ -1,7 +1,7 @@
 import type { State, Task } from '../shared/model.js';
 import { fstart, fend, resolved } from '../shared/rules.js';
 import type { Command } from './commands.js';
-import { seed } from './seed.js';
+import { seed, seed as defaultSeed } from './seed.js';
 
 export type PushKind = 'notice' | 'assignment' | 'urgent' | 'mention' | 'schedule' | 'reminder' | 'test';
 export interface PushIntent {
@@ -66,7 +66,7 @@ export function commandIntents(before: State, s: State, c: Command, by: string, 
   return result;
 }
 
-export function reminderMinute(s: State, t: Task) {
+export function reminderMinute(s: State, t: Task,seed=defaultSeed) {
     const a = seed.activities.find(a => a.id === t.activity);
     if (!a) return null;
     let minute = t.id === 'L07-R02' ? fstart(s, seed.activities.find(a => a.id === 'L08')!) - 15 :

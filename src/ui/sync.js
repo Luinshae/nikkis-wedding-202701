@@ -8,6 +8,7 @@ let base=null,outbox=[],flushing=null,busy=false,retry=null;
 function tickClock(){if(state)clock=practice?readMinute():nowMinute(state,net.mode,new Date(Date.now()+net.offset))}
 function applySnapshot(s){
  if(base&&person?.name===s.person.name&&s.state.revision<base.state.revision)return;
+ if(person&&(person.name!==s.person.name||person.admin!==s.person.admin||person.role!==s.person.role)){drawFlags=null;el("trends")?.close();el("drawStage")?.close();if(el("drawBody")||el("predPanel"))modal.close()}
  base=s;net.mode=s.mode;net.offset=Date.parse(s.serverTime)-Date.now();net.last=Date.now();
  Object.assign(seed,s.data);D=seed;person=s.person;if(!practice)rebase();else if(!person.admin){practice=false;rebase();resetView()}
  localPut("snapshot",{session:net.session,snapshot:s})}
@@ -16,7 +17,7 @@ function rebase(){state=copy(base.state);people=state.people;outbox.forEach(opti
 const undoEvent=c=>c.type==="guest.checkin"&&c.data.arrived===false;
 const pendingUndo=id=>outbox.some(e=>e.command.target===id&&undoEvent(e.command));
 function optimistic(e){if(undoEvent(e.command))return;const n=state.messages.length;try{applyCommand(state,person,e.command,net.mode,new Date(e.at),true);state.messages.slice(n).forEach(m=>m.pending=true)}catch{}}
-function makeCommand(type,target="",data={}){const c={id:crypto.randomUUID(),type,target,data,expected:{}};for(const k of requiredVersions(c))c.expected[k]=state.versions[k]||0;return c}
+function makeCommand(type,target="",data={}){const c={id:crypto.randomUUID(),type,target,data,expected:{}};if(type.startsWith("activity.")&&D.planVersion!=null)c.expected.sheet=D.planVersion;for(const k of requiredVersions(c))c.expected[k]=state.versions[k]||0;return c}
 const saveOutbox=()=>person&&localPut("outbox:"+person.name,outbox);
 // 可以離線先記的操作
 function tap(type,target="",data={}){
@@ -67,7 +68,7 @@ function showError(err){const msg=err.message||String(err);document.getElementBy
  if(modal.open){el("dialogbody").insertAdjacentHTML("beforeend",'<div class="form-error" id="sendError" role="alert">'+esc(msg)+'</div>');el("sendError").scrollIntoView({block:"nearest"})}else toast(msg,4500)}
 async function pull(){
  if(!person||flushing||busy)return;
- try{const r=await api("/api/poll","POST",{revision:base.state.revision});if(!person)return;net.last=Date.now();net.offset=Date.parse(r.serverTime)-Date.now();setOnline(true);if(r.snapshot&&!flushing&&!busy)applySnapshot(r.snapshot);refreshSoon();if(outbox.length)flush()}
+ try{const r=await api("/api/poll","POST",{revision:base.state.revision,...(D.planVersion!=null?{planVersion:D.planVersion}:{})});if(!person)return;net.last=Date.now();net.offset=Date.parse(r.serverTime)-Date.now();setOnline(true);if(r.snapshot&&!flushing&&!busy)applySnapshot(r.snapshot);refreshSoon();if(outbox.length)flush()}
  catch(err){if(err.status===401)lock();else if(err.code!=="BUSY")setOnline(false)}}
 let pollTimer=null;
 function startPolling(){clearTimeout(pollTimer);const loop=async()=>{await pull();if(person)pollTimer=setTimeout(loop,(document.hidden?60000:net.online?15000:10000)+Math.random()*1500)};pollTimer=setTimeout(loop,15000)}

@@ -5,6 +5,8 @@ import { resolve, dirname } from "node:path";
 const read = (n) => readFile("src/ui/" + n, "utf8");
 const FILES = ["core.js", "motion.js", "sync.js", "now.js", "rehearsal.js", "local-clock.js", "views.js", "shell.js", "dialogs.js", "admin.js"];
 const IMPORTS = `
+import {guestLabel} from "./src/prediction/label.ts";
+import QRCode from "qrcode";
 import {seed} from "./src/ui/seed.js";
 import {applyCommand,requiredVersions} from "./src/server/commands.ts";
 import {nowMinute,planDelay,fmt,canWriteGuests,canMoveGuests,fstart as sharedStart,fend as sharedEnd} from "./src/shared/rules.ts";
