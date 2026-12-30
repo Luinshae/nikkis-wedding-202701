@@ -1,6 +1,8 @@
 # Nikki 家宴工作台
 
-**[V16 第 41 版 AI 審閱入口](docs/V16_R41.md)** · 僅獨立測試站，待 Nikki 審閱。正式站仍為 V15。
+**第 42 版** · [與第 41 版比較](https://github.com/Luinshae/nikkis-wedding-202701/compare/v16-r41...v16-r42) · 以下第 41 版文件為前版紀錄。開獎以當場已送出的最高命中數為準，三樣優先，再兩樣、再一樣。僅零命中不抽。既有得主不重抽。午宴「抓周演練」選木製滑鼠、縫紉蠟線、外文書，可驗證兩人各中一樣。瀏覽器回歸改跑 `node --import tsx scripts/round42.mjs`。
+
+**[V16 第 42 版 AI 審閱入口](docs/V16_R41.md)** · 僅獨立測試站，待 Nikki 審閱。正式站仍為 V15。
 
 王周府・家宴的活動當天工作台。V15 的 Google Apps Script 後台，搭配 Nikki 的四頁設計與後續調整。
 

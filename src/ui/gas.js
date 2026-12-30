@@ -128,7 +128,8 @@ function runSample(d,action,items){
   const matches=k=>d.rows.filter(r=>r.picks&&r.picks.filter(i=>d.result.includes(i)).length===k).map(r=>r.id)
   d.eligible=matches(3)
   if(!d.eligible.length)d.eligible=matches(2)
-  d.level=d.eligible.length?(matches(3).length?3:2):0
+  if(!d.eligible.length)d.eligible=matches(1)
+  d.level=d.eligible.length?d.rows.find(r=>r.id===d.eligible[0]).picks.filter(i=>d.result.includes(i)).length:0
  }
  if(action==='draw'&&d.closed&&d.eligible.length)d.winner=d.eligible.length===1?d.eligible[0]:d.eligible[Math.floor(Math.random()*d.eligible.length)]
  return d
@@ -190,10 +191,10 @@ function drawPanel(sim=false){
    (locked?'<h3>'+filter+'已截止 · 兩場共用抓周結果</h3>'+(writable&&!winner&&!d.fixed?'<div class="draw-grid sim-grid">'+drawItems.map((n,i)=>'<button data-choice="'+i+'" aria-pressed="'+selected.includes(i)+'">'+trendArt(i)+esc(n)+'</button>').join('')+'</div>':''):'')+
    (d.result?'<p class="draw-result">'+esc(itemsText(d.result))+'</p>':'')+
    (winner?'<button id="playDraw" class="primary fullwidth">開獎動畫</button><details class="fold"><summary>查看已保存的得主</summary>'+esc(drawName(winner))+'</details>':
-    (d.result&&!d.level?'<p id="noDraw" role="status">本場沒有人猜中至少兩樣，未產生得主。</p>':'')+
+    (d.result&&!d.level?'<p id="noDraw" role="status">本場沒有人猜中，未產生得主。</p>':'')+
     (locked&&writable&&(!d.fixed||d.level)?'<button id="saveDraw" class="primary fullwidth" '+(d.level?'':'disabled')+'>確認開獎結果</button>':''))+
    (sim?'<button id="resetSample" class="slim">重新演練</button>':'')+
-   '<p class="muted draw-rule">先抽三樣全中，無人全中才抽兩樣。每筆已送出預測一籤，金額不影響機會。</p>'+
+   '<p class="muted draw-rule">只抽猜中最多的人，依序為三樣、兩樣、一樣。全場都沒猜中就不開獎。每筆已送出預測一籤，金額不影響機會。</p>'+
    '<div class="draw-tools"><input type="search" id="drawQuery" aria-label="搜尋預測姓名" placeholder="搜尋姓名"></div><div id="drawRows"></div>'
   for(const b of root.querySelectorAll('[data-meal]'))b.onclick=()=>{if(!busyDraw&&filter!==b.dataset.meal){filter=b.dataset.meal;query='';load()}}
   el('drawQuery').value=query;el('drawQuery').oninput=e=>{query=e.target.value;list()}

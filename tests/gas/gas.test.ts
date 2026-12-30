@@ -699,11 +699,15 @@ test('V16 draw privacy, freeze, fallback, replay',()=>{
  assert.equal(draw('result',1,[1,1,2]).ok,false)
  assert.equal(draw('result',1,[6,7,8]).result.level,0)
  assert.equal(draw('draw',2).ok,false)
- assert.equal(draw('result',2,[1,2,5]).result.eligible.length,2)
- assert.deepEqual(draw('result',3,[1,2,3]).result.eligible,['qa0'])
- assert.equal(draw('draw',3).ok,false)
- assert.equal(draw('draw',4).result.winner,'qa0')
+ const one=draw('result',2,[1,7,8]).result
+ assert.equal(one.level,1)
+ assert.deepEqual(one.eligible.sort(),['qa0','qa1'])
+ assert.deepEqual(draw('result',3,[1,3,5]).result.eligible,['qa0'])
+ assert.equal(draw('result',4,[1,2,5]).result.eligible.length,2)
+ assert.deepEqual(draw('result',5,[1,2,3]).result.eligible,['qa0'])
  assert.equal(draw('draw',5).ok,false)
+ assert.equal(draw('draw',6).result.winner,'qa0')
+ assert.equal(draw('draw',7).ok,false)
  assert.equal(f.api('/api/draw').result.winner,'qa0')
  }finally{f.close()}
 })
@@ -736,5 +740,27 @@ test('independent meal cutoff and winners, common result protected',()=>{
  assert.equal(post(dinner,'finalize',[1,2,3]).result.winner,'m2')
  assert.equal(f.api(lunch).result.winner,'m0')
  assert.equal(f.api('/api/participation').result.length,4)
+ }finally{f.close()}
+})
+
+test('one hit alone can win after a zero-hit round',()=>{
+ const f=fixture()
+ try{
+ const guests=['甲','乙','丙','丁'].map((name,i)=>({name,id:'m'+i,session:i<2?'午宴':'晚宴',table:1}))
+ assert.ok(f.api('/api/commands',{...command(f,'guest.import','',{guests}),expected:{guestlist:0}}).ok)
+ const tickets=guests.map(({id},i)=>f.api('/api/prediction',{id,version:0,amount:100*(i+1)}).result.url.split('#ticket=')[1])
+ const submit=(i:number,picks:number[])=>f.api('/api/guess',{ticket:tickets[i],picks})
+ const lunch='/api/draw',dinner='/api/drawDinner'
+ const post=(path:string,action:string,items?:number[])=>f.api(path,{action,items,version:f.api(path).result.version,session:path===lunch?'午宴':'晚宴'})
+ assert.ok(submit(0,[1,2,3]).ok)
+ assert.equal(f.api(lunch,{action:'close',version:0}).ok,false)
+ assert.equal(post(lunch,'close').result.total,300)
+ assert.equal(submit(1,[1,2,3]).ok,false)
+ assert.equal(f.api('/api/prediction',{id:'m1',version:1,amount:555}).ok,false)
+ assert.equal(post(lunch,'finalize',[7,8,9]).result.winner,null)
+ const won=post(lunch,'finalize',[1,8,9]).result
+ assert.equal(won.level,1)
+ assert.equal(won.winner,'m0')
+ assert.equal(post(lunch,'finalize',[1,8,9]).ok,false)
  }finally{f.close()}
 })

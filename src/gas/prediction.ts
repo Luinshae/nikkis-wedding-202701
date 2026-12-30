@@ -89,8 +89,8 @@ function entries(s:GasStore,d:Draw):Entry[]{
 }
 function pool(rows:Entry[],result:number[]){
  const scored=rows.filter(r=>r.picks).map(r=>({r,n:r.picks!.filter(x=>result.includes(x)).length}))
- const level=scored.some(x=>x.n===3)?3:2
- return {level,eligible:scored.filter(x=>x.n===level).map(x=>x.r)}
+ const level=scored.reduce((best,x)=>Math.max(best,x.n),0)
+ return {level,eligible:scored.filter(x=>level>0&&x.n===level).map(x=>x.r)}
 }
 function pickIndex(n:number){
  const span=2**32,limit=span-span%n
@@ -132,7 +132,7 @@ export function drawControl(s:GasStore,person:Operator,body:unknown,meal:Meal="�
     if(eligible.length){
      d.winner=eligible.length===1?eligible[0]:eligible[pickIndex(eligible.length)]
      other.version++
-    }else assert(op.action==="finalize",409,"未有人猜中至少兩樣，暫不抽獎。","EMPTY")
+    }else assert(op.action==="finalize",409,"本場沒有人猜中，暫不抽獎。","EMPTY")
    }
   }
   d.by=person.name;d.at=new Date().toISOString();d.version++
